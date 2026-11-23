@@ -72,6 +72,12 @@ export const env = {
   ),
 
   /** Jellyfin API key from Dashboard -> Advanced -> API Keys. Admin-scoped. */
+  /**
+   * Everyone signed up here counts as everyone's friend (friends.ts): right
+   * for a site of a handful of people who know each other. Turn off for a
+   * bigger one, and the friendships table decides instead.
+   */
+  everyoneIsFriends: bool("EVERYONE_IS_FRIENDS", true),
   jellyfinApiKey: required("JELLYFIN_API_KEY"),
 
   /** Static bearer for /api/admin/*, sent as the X-Admin-Key header. */
@@ -102,6 +108,96 @@ export const env = {
 
   defaultInviteMaxUses: int("INVITE_DEFAULT_MAX_USES", 1),
   defaultInviteExpiryDays: int("INVITE_DEFAULT_EXPIRY_DAYS", 7),
+
+  /**
+   * Where the library lives inside this container — read-write, unlike
+   * Jellyfin's own read-only mount of the same host path. Only the library
+   * review admin routes touch this; nothing else in the app reads from disk.
+   */
+  mediaLibraryPath: optional("MEDIA_LIBRARY", "/media"),
+
+  /**
+   * Top-level folders of the library that must all be there before a scan
+   * (comma-separated names, e.g. "Horror,Drama"). Empty: most of the
+   * folders Jellyfin knows must be there instead. See library-drive.ts.
+   */
+  mediaExpectedFolders: optional("MEDIA_EXPECTED_FOLDERS", "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean),
+
+  /**
+   * Where excluded files are moved to — deliberately a SEPARATE mount, not a
+   * subfolder of mediaLibraryPath. A subfolder was tried first and was wrong:
+   * Jellyfin scans its library root recursively, so a "_Excluded" folder
+   * living inside it got re-indexed as new items on the very next scan,
+   * silently undoing the exclusion. This path must sit outside whatever
+   * Jellyfin's library root is.
+   */
+  mediaExcludedPath: optional("MEDIA_EXCLUDED", "/excluded"),
+
+  /**
+   * The real Windows path behind mediaLibraryPath (e.g. "E:/Da Moveesh"), for
+   * building file:// links the dashboard can open directly in Explorer.
+   * Container paths like /media mean nothing on the host side of a link —
+   * this is the one place that translation lives.
+   */
+  hostMediaPath: optional("HOST_MEDIA_PATH", ""),
+
+  /**
+   * The watch-folder drop zone — same path the worker's own MEDIA_INCOMING
+   * points at (see scripts/media-worker.mjs). Only the upload-approval flow
+   * touches this from the gate side: approving a Langlois-mode upload moves
+   * the file here so the worker's existing pipeline (already running,
+   * already safe) picks it up exactly as if a curator had dropped it in by
+   * hand — no separate publish logic duplicated on the gate side.
+   */
+  mediaIncomingPath: optional("MEDIA_INCOMING", "/incoming"),
+
+  /**
+   * Where prepared offline-download files are cached — a SEPARATE mount from
+   * mediaLibraryPath/mediaExcludedPath, same reasoning as mediaExcludedPath:
+   * it must sit outside whatever Jellyfin's library root is, or a rescan
+   * would index a cached download as a second copy of the same film. One
+   * prepared file per title, reused for every future download of that title
+   * rather than re-transcoding per request (see download_jobs in schema.ts).
+   */
+  mediaDownloadsCachePath: optional("MEDIA_DOWNLOADS_CACHE", "/downloads-cache"),
+
+  /**
+   * Where uploaded-but-unreviewed films from Langlois-mode users land —
+   * never auto-published. A curator approves them by hand (moving the file
+   * into MEDIA_INCOMING for the normal watch-folder pipeline to pick up) or
+   * rejects them (deleted). Kept outside the library and outside
+   * MEDIA_INCOMING for the same reason as every other path here: nothing
+   * should reach Jellyfin's index without going through that approval step.
+   */
+  mediaQuarantinePath: optional("MEDIA_QUARANTINE", "/quarantine"),
+
+  /**
+   * Optional. Without it, the "fetch subtitles" feature simply doesn't offer
+   * itself anywhere — nothing else depends on it.
+   */
+  opensubtitlesApiKey: optional("OPENSUBTITLES_API_KEY", ""),
+
+  /**
+   * Optional. Powers Library Review's "Change poster" action only — a
+   * curator picking a different TMDB poster than whatever Jellyfin's own
+   * scan settled on. The v4 read access token (a long JWT), not the
+   * shorter v3 API key — TMDB accepts either for read endpoints, this app
+   * just standardises on the one meant for exactly this use.
+   */
+  tmdbReadAccessToken: optional("TMDB_READ_ACCESS_TOKEN", ""),
+
+  /**
+   * Optional. A second, independent signal for parental-control filtering
+   * (content-warnings.ts) — Does the Dog Die's crowdsourced content-warning
+   * database, checked alongside TMDB's certifications/keywords. Free-tier
+   * key from https://www.doesthedogdie.com/api/v3 — non-commercial use
+   * only, and their Terms require visible "Powered by DoesTheDogDie.com"
+   * attribution wherever this data is used (see curator.html's Users tab).
+   */
+  dddApiKey: optional("DDD_API_KEY", ""),
 
   isProduction: process.env.NODE_ENV === "production",
 } as const;

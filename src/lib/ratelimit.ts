@@ -59,6 +59,107 @@ export const REDEEM_LIMIT: RateLimitRule = {
   windowMs: 60 * 60 * 1000,
 };
 
+/**
+ * Client-reported errors (player failures, React crashes) — the one log
+ * source anyone who can load the site can trigger, deliberately or not.
+ * Generous enough that a genuinely rough playback session (a few stalls, a
+ * couple of retries) doesn't get clipped, tight enough that a scripted flood
+ * can't turn the event log into noise.
+ */
+export const CLIENT_ERROR_LIMIT: RateLimitRule = {
+  name: "client-error",
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+};
+
+/**
+ * Posting a comment or a rating — a small trusted group, so this exists as
+ * a sanity guard (a stuck retry loop, a fat-fingered double-submit) rather
+ * than real anti-abuse. Keyed by session id at the call site, not IP, so
+ * housemates sharing a connection don't share a bucket.
+ */
+export const COMMENT_LIMIT: RateLimitRule = {
+  name: "comment",
+  limit: 30,
+  windowMs: 60 * 60 * 1000,
+};
+
+/** Starting a watch party is rare and deliberate — this is just a ceiling against a runaway client, not real anti-abuse. */
+export const PARTY_CREATE_LIMIT: RateLimitRule = {
+  name: "party_create",
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+};
+
+/**
+ * Messages into a watch party — chat, which writes a row per call, and sync,
+ * which fans out to every member's stream. Sized for a lively room (a burst
+ * of reactions during a scene, a player emitting seeks while someone
+ * scrubs), so it only catches a client stuck in a loop or someone pasting a
+ * flood. Keyed per identity per room at the call site, so one noisy room
+ * can't rate-limit the same person in another.
+ *
+ * Unlike the rest of the party endpoints this one is reachable by a guest
+ * holding nothing but a share link, which is why it gets a ceiling at all.
+ */
+export const PARTY_SEND_LIMIT: RateLimitRule = {
+  name: "party_send",
+  limit: 240,
+  windowMs: 60 * 1000,
+};
+
+/** Starting a TV pairing handshake — same shape as LOGIN_LIMIT, since both ultimately hit Jellyfin's own auth. */
+export const DEVICE_START_LIMIT: RateLimitRule = {
+  name: "device_start",
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+};
+
+/**
+ * A TV polls every ~2s while its pairing screen is up, for up to the 5-minute
+ * lifetime of a code — a legitimate session is ~150 requests. Generous on
+ * purpose; this is a ceiling against a runaway/looping client, not the thing
+ * that makes pairing secure (Jellyfin's own Code/Secret expiry is).
+ */
+export const DEVICE_POLL_LIMIT: RateLimitRule = {
+  name: "device_poll",
+  limit: 200,
+  windowMs: 10 * 60 * 1000,
+};
+
+/** Approving a code from an already-authenticated phone/laptop — a handful of taps at most. */
+export const DEVICE_APPROVE_LIMIT: RateLimitRule = {
+  name: "device_approve",
+  limit: 20,
+  windowMs: 15 * 60 * 1000,
+};
+
+/**
+ * A consumer asking to fetch subtitles for the title they're watching. Not
+ * about protecting this route itself — it's a soft guard on the shared
+ * OpenSubtitles daily download quota (100/day across the whole app), on top
+ * of subtitle-fetch.ts's own "don't retry an already-attempted title"
+ * short-circuit. Keyed by session id at the call site, not IP.
+ */
+export const SUBTITLE_FETCH_LIMIT: RateLimitRule = {
+  name: "subtitle_fetch",
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+};
+
+/**
+ * The "how many subtitles exist" availability check — cheap and not
+ * download-quota-limited on OpenSubtitles' side, but their /features
+ * endpoint itself caps at 40 requests/10s across this app's ENTIRE Api-Key
+ * (every viewer combined, not per-user), so this stays a real ceiling
+ * rather than a formality.
+ */
+export const SUBTITLE_CHECK_LIMIT: RateLimitRule = {
+  name: "subtitle_check",
+  limit: 30,
+  windowMs: 60 * 1000,
+};
+
 export interface RateLimitResult {
   readonly allowed: boolean;
   readonly remaining: number;
@@ -130,7 +231,7 @@ function sweep(store: LimiterState, now: number): void {
   store.lastSweep = now;
 
   // The longest window in play bounds how far back anything can still matter.
-  const longestWindow = Math.max(LOGIN_LIMIT.windowMs, REDEEM_LIMIT.windowMs);
+  const longestWindow = Math.max(LOGIN_LIMIT.windowMs, REDEEM_LIMIT.windowMs, CLIENT_ERROR_LIMIT.windowMs, COMMENT_LIMIT.windowMs);
   const cutoff = now - longestWindow;
 
   for (const [key, hits] of store.buckets) {

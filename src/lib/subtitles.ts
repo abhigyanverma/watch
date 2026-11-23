@@ -2,6 +2,7 @@ import "server-only";
 
 import { asRow, getDb } from "./db";
 import type { MediaItem } from "./media";
+import { isPictureCodec, type PictureTrack } from "./picture-subtitles";
 
 /**
  * Subtitle track selection.
@@ -49,7 +50,21 @@ const LANGUAGE_NAMES: Record<string, string> = {
   ja: "Japanese", jpn: "Japanese",
   ko: "Korean", kor: "Korean",
   zh: "Chinese", chi: "Chinese", zho: "Chinese",
+  it: "Italian", ita: "Italian",
+  pt: "Portuguese", por: "Portuguese",
+  ru: "Russian", rus: "Russian",
+  fa: "Persian", per: "Persian", fas: "Persian",
+  sv: "Swedish", swe: "Swedish",
+  da: "Danish", dan: "Danish",
+  nl: "Dutch", dut: "Dutch", nld: "Dutch",
+  pl: "Polish", pol: "Polish",
+  cs: "Czech", cze: "Czech", ces: "Czech",
 };
+
+/** "English" for "eng"/"en"; undefined for a code this list doesn't know. */
+export function languageName(code: string | null | undefined): string | undefined {
+  return code ? LANGUAGE_NAMES[code.toLowerCase()] : undefined;
+}
 
 /** "English", "English (SDH)", "English (Forced)". */
 function readableLabel(stream: {
@@ -65,7 +80,8 @@ function readableLabel(stream: {
     // Fall back to a title the uploader set, then to the raw code, then to
     // something honest rather than an empty chip.
     stream.Title ??
-    (code ? code.toUpperCase() : "Unknown");
+    // "und" is the container's own word for "not set".
+    (code && code !== "und" ? code.toUpperCase() : "Unlabelled");
 
   const flags: string[] = [];
   if (stream.IsHearingImpaired) flags.push("SDH");
@@ -84,6 +100,24 @@ export interface SubtitlePref {
   language: string | null;
   set_by: string;
   created_at: number;
+}
+
+/** Languages read from the text of a file's untagged built-in tracks, by stream index. */
+function trackLanguages(path: string): Map<number, string> {
+  const rows = getDb()
+    .prepare("SELECT stream_index, language FROM subtitle_track_language WHERE path = ?")
+    .all(path) as Array<{ stream_index: number; language: string }>;
+  return new Map(rows.map((r) => [r.stream_index, r.language]));
+}
+
+export function setTrackLanguages(entries: ReadonlyArray<{ path: string; index: number; language: string }>): number {
+  const put = getDb().prepare(
+    `INSERT INTO subtitle_track_language (path, stream_index, language, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(path, stream_index) DO UPDATE SET language = excluded.language, updated_at = excluded.updated_at`,
+  );
+  const now = Date.now();
+  for (const e of entries) put.run(e.path, e.index, e.language, now);
+  return entries.length;
 }
 
 export function getRecommendedIndex(itemId: string): number | null {
@@ -126,29 +160,48 @@ export function clearRecommended(itemId: string): void {
 }
 
 /**
+ * The picture subtitles (DVDSUB, PGS) of an item, which only show burned into
+ * the picture (picture-subtitles.ts). Listed apart from listSubtitles because
+ * choosing one means a new stream, not a <track>.
+ */
+export function listPictureSubtitles(item: MediaItem): PictureTrack[] {
+  const source = item.MediaSources?.[0];
+  return (source?.MediaStreams ?? [])
+    .filter((stream) => stream.Type === "Subtitle" && isPictureCodec(stream.Codec))
+    .map((stream) => ({
+      index: stream.Index,
+      label: readableLabel(stream),
+      language: stream.Language ?? null,
+      isForced: Boolean(stream.IsForced),
+    }));
+}
+
+/**
  * Every selectable subtitle track for an item, ordered for a picker.
  *
  * Image-based tracks (PGS, VOBSUB) are excluded: they cannot be rendered as
  * text by a browser, and offering them would produce a track that silently does
- * nothing when chosen.
+ * nothing when chosen. listPictureSubtitles has them.
  */
 export function listSubtitles(item: MediaItem): SubtitleTrack[] {
   const source = item.MediaSources?.[0];
   if (!source) return [];
 
   const recommendedIndex = getRecommendedIndex(item.Id);
+  const found = item.Path ? trackLanguages(item.Path) : new Map<number, string>();
 
   const tracks = (source.MediaStreams ?? [])
     .filter((stream) => stream.Type === "Subtitle")
-    .filter((stream) => {
-      const codec = (stream.Codec ?? "").toLowerCase();
-      return !["pgssub", "pgs", "dvdsub", "dvbsub", "vobsub", "hdmv_pgs_subtitle"].includes(codec);
-    })
+    .filter((stream) => !isPictureCodec(stream.Codec))
     .map((stream) => {
-      const language = stream.Language ?? null;
+      // A built-in track with no tag of its own takes the language read from
+      // its text (subtitle_track_language); a tag the file has always wins.
+      const own = stream.Language && stream.Language.toLowerCase() !== "und" ? stream.Language : null;
+      const read = !own && !stream.IsExternal ? (found.get(stream.Index) ?? null) : null;
+      const language = own ?? read;
       return {
         index: stream.Index,
-        label: readableLabel(stream),
+        label: readableLabel(read ? { ...stream, Language: read } : stream),
         language,
         isExternal: Boolean(stream.IsExternal),
         isForced: Boolean(stream.IsForced),

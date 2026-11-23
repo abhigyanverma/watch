@@ -1,0 +1,1550 @@
+/* ------------------------------------------------------------------ *
+ * TV mode — 10-foot presentation layer.
+ *
+ * Scoped entirely under `html[data-tv="true"]`, set server-side in
+ * layout.tsx and refined client-side by TvProvider.tsx. Everything here is
+ * an override on top of the existing desktop/mobile rules in globals.css —
+ * no component was rebuilt for TV, so this is deliberately just bigger
+ * type, bigger artwork, bigger targets and a much louder focus ring on the
+ * same markup.
+ * ------------------------------------------------------------------ */
+
+html[data-tv="true"] {
+  font-size: 20px;
+}
+
+/* No `cursor: none` here on purpose — that was tried and reverted. A real
+   TV with no pointing device never shows a cursor in the first place, so
+   the rule solved a problem that doesn't exist there; what it actually did
+   was hide the cursor during exactly the case the brief requires (forcing
+   TV mode on a normal desktop browser with a real mouse via ?tv=1), making
+   the page look unresponsive with no visible feedback for where the
+   pointer even was. */
+
+/* The one focus ring that matters here — this replaces the subtle desktop
+   ring (globals.css, `a:focus-visible, button:focus-visible`) with
+   something readable from a couch: a bright halo plus a small lift, on
+   every focusable element in the app, not just cards. */
+html[data-tv="true"] a:focus-visible,
+html[data-tv="true"] button:focus-visible,
+html[data-tv="true"] input:focus-visible,
+html[data-tv="true"] [tabindex]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 8px rgba(91, 141, 239, 0.28);
+  transition: outline-offset 0.12s ease, box-shadow 0.12s ease;
+}
+
+/* Plain :focus too — a TV browser does not always resolve :focus-visible
+   the way desktop Chrome does, and this is a pointer-free environment by
+   definition, so any focus IS keyboard-equivalent focus. */
+html[data-tv="true"] a:focus,
+html[data-tv="true"] button:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgba(91, 141, 239, 0.28);
+}
+
+/* --- App bar -------------------------------------------------------- */
+
+html[data-tv="true"] .appbar {
+  padding: 20px 48px;
+  gap: 28px;
+}
+
+html[data-tv="true"] .appbar nav {
+  gap: 24px;
+}
+
+html[data-tv="true"] .appbar nav a {
+  font-size: 1.05rem;
+  padding: 8px 4px;
+}
+
+/* The name is the way to "Who's watching?" on a family TV, so it stays, as
+   a pill the remote can land on. */
+html[data-tv="true"] .appbar .who {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+
+html[data-tv="true"] .appbar .who::before {
+  content: "⇄";
+  margin-right: 10px;
+  color: var(--muted);
+}
+
+/* Who's watching? from the sofa: tiles to read at three metres, and the
+   focused one plain to see. */
+html[data-tv="true"] .who-watching-title {
+  margin-bottom: 56px;
+  font-size: 3.4rem;
+}
+
+html[data-tv="true"] .who-watching-tiles {
+  gap: 48px;
+}
+
+html[data-tv="true"] .who-tile {
+  width: 230px;
+  gap: 18px;
+}
+
+html[data-tv="true"] .who-avatar {
+  width: 200px;
+  height: 200px;
+  border-width: 6px;
+  border-radius: 26px;
+  font-size: 5.4rem;
+}
+
+html[data-tv="true"] .who-name {
+  font-size: 1.6rem;
+}
+
+html[data-tv="true"] .who-note {
+  font-size: 1.1rem;
+}
+
+html[data-tv="true"] .who-tile:focus .who-avatar {
+  border-color: #fff;
+  transform: scale(1.08);
+}
+
+html[data-tv="true"] .who-tile:focus {
+  color: var(--text);
+}
+
+/* "Remote" turns this device into a phone-style controller — never what a
+   television wants. "Pair phone" (the TV as the screen) stays. */
+html[data-tv="true"] .appbar a[href="/remote"] {
+  display: none;
+}
+
+.tv-search-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+/* Page titles on the same 48 px gutter as the rows and grids below them
+   (they sat at the desktop's 20 px, ragged against everything else). */
+html[data-tv="true"] .page-head {
+  padding: 28px 48px 16px;
+}
+
+/* --- Hero ------------------------------------------------------------ */
+
+html[data-tv="true"] .hero {
+  min-height: 64vh;
+}
+
+html[data-tv="true"] .hero-content {
+  max-width: 900px;
+  padding: 0 48px;
+}
+
+html[data-tv="true"] .hero-content h1 {
+  font-size: 3.4rem;
+}
+
+html[data-tv="true"] .hero-content p {
+  font-size: 1.15rem;
+  max-width: 760px;
+  /* Readable from a couch means short — three lines of body copy at this
+     size is already a lot to take in from six feet away. */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+html[data-tv="true"] .btn {
+  padding: 16px 32px;
+  font-size: 1.05rem;
+  border-radius: 10px;
+}
+
+/* Home's "Choose for me", a show's season headers, a person's header and a
+   film's Members section on the rows' 48 px edge (all sat at 20). */
+html[data-tv="true"] .season-head,
+html[data-tv="true"] .person-head,
+html[data-tv="true"] .community-section,
+html[data-tv="true"] .pick-entry {
+  padding-left: 48px;
+  padding-right: 48px;
+}
+
+/* Browse's filter sidebar, and the boxed cards (an empty page, Pair phone's
+   code), on the same edge. */
+html[data-tv="true"] .browse-sidebar {
+  padding-left: 48px;
+}
+
+html[data-tv="true"] .empty,
+html[data-tv="true"] .screen-code {
+  margin-left: 48px;
+  margin-right: 48px;
+}
+
+/* --- Rows & cards ------------------------------------------------------ */
+
+html[data-tv="true"] .row {
+  margin: 0 0 46px;
+}
+
+html[data-tv="true"] .row h2 {
+  font-size: 1.4rem;
+  padding: 0 48px;
+  margin: 0 0 18px;
+}
+
+html[data-tv="true"] .row-scroll {
+  gap: 22px;
+  padding: 6px 48px 14px;
+  /* The focus engine drives scrolling explicitly (scrollFocusedIntoView);
+     smooth CSS scrolling on top of that reads as one continuous motion
+     instead of two competing ones. */
+  scroll-behavior: smooth;
+}
+
+html[data-tv="true"] .poster {
+  width: 260px;
+}
+
+/* Grid posters fill their column. At a fixed 260 px in columns as narrow as
+   220, each overflowed into the gap and the posters touched. */
+html[data-tv="true"] .grid .poster {
+  width: 100%;
+}
+
+html[data-tv="true"] .grid {
+  gap: 28px 22px;
+  padding: 0 48px 40px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+html[data-tv="true"] .poster-title {
+  font-size: 1rem;
+  margin-top: 10px;
+}
+
+html[data-tv="true"] .poster-sub,
+html[data-tv="true"] .poster-badge {
+  font-size: 0.88rem;
+}
+
+/* The card itself lifts and glows on focus — not just the outline — so it
+   reads clearly even in peripheral vision. transform lives on the art, not
+   the flex item, so the layout around it never reflows. */
+html[data-tv="true"] .poster:focus-within .poster-art {
+  transform: scale(1.08);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent), 0 18px 40px rgba(0, 0, 0, 0.55);
+  z-index: 1;
+}
+
+/* One ring per card: the art's glow above is the focus indicator. The link's
+   own outline wrapped art + title and, broken up by the scaled art, drew a
+   second ring around the title. The title brightens instead, and sits clear
+   of the art's 8% lift. */
+html[data-tv="true"] .poster-link:focus,
+html[data-tv="true"] .poster-link:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-tv="true"] .poster:focus-within .poster-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+html[data-tv="true"] .poster .poster-title {
+  margin-top: 22px;
+}
+
+html[data-tv="true"] .poster-art {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+html[data-tv="true"] .poster:focus-within .poster-art img {
+  transform: none;
+}
+
+/* Favourite/rewatch toggles are hover-only chrome on desktop. On a TV they
+   are indicators, not controls: the D-pad skips them (spatial-nav.ts —
+   they sat above the poster link, so pressing down into a row landed on a
+   heart and OK changed a list), and only the ones that are ON show, so a
+   favourite still reads at a glance without an empty heart on every poster.
+   The film page has the real buttons. */
+html[data-tv="true"] .list-overlay {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: none;
+}
+
+html[data-tv="true"] .list-overlay button[aria-pressed="false"] {
+  display: none;
+}
+
+/* What the remote does instead: hold OK on a poster (TvCardOptions). Said
+   on the focused poster, so nobody has to know it already. */
+html[data-tv="true"] .poster[data-tv-options]:focus-within .poster-art::after {
+  content: "Hold OK for options";
+  position: absolute;
+  left: 8px;
+  bottom: 12px;
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.tv-options-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.85));
+}
+
+/* A column down the right, as TV apps do: one row per action, read from
+   the sofa, the focused one white. */
+.tv-options {
+  width: 560px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 56px;
+  background: #0d1016;
+  border-left: 1px solid var(--border);
+}
+
+.tv-options-title {
+  margin: 0 0 18px;
+  font-size: 1.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.tv-options-title:has(+ .tv-options-sub) {
+  margin-bottom: 4px;
+}
+
+.tv-options-sub {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+
+.tv-options-row {
+  width: 100%;
+  padding: 18px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.35rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tv-options-row:focus,
+.tv-options-row:focus-visible {
+  outline: none;
+  background: #fff;
+  color: #0a0c10;
+}
+
+.tv-options-row:disabled {
+  opacity: 0.6;
+}
+
+.tv-options-hint {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+/* What just happened, without moving focus off the card. */
+.tv-options-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 56px;
+  z-index: 210;
+  transform: translateX(-50%);
+  padding: 14px 26px;
+  border-radius: 999px;
+  background: rgba(13, 16, 22, 0.95);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 1.2rem;
+}
+
+/* --- Detail / item page ------------------------------------------------ */
+
+/* One left edge, 48 px like the header and the rows. The hero's own 20 px
+   put its text at 68, and the sections under it (genres, ratings,
+   subtitles, the file line) sat at the desktop's 20. */
+html[data-tv="true"] .hero {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+html[data-tv="true"] .detail-body {
+  padding-left: 48px;
+  padding-right: 48px;
+}
+
+html[data-tv="true"] .file-line {
+  margin-left: 48px;
+}
+
+/* Couch-readable floor: the film page's secondary text ran 13–15 px at
+   1920 (vote counts, cast roles, sources, the file line). 18 px, badges 16. */
+html[data-tv="true"] :is(
+    .rating-source,
+    .rating-note,
+    .subtitle-label,
+    .content-warning-attribution,
+    .blurb-source-name,
+    .blurb-link,
+    .trivia-source,
+    .cast-role,
+    .file-line,
+    .hint
+  ) {
+  font-size: 0.9rem;
+}
+
+/* A person's "Show more" was a 19 px-tall target at 16 px. */
+html[data-tv="true"] .person-bio-toggle {
+  font-size: 0.9rem;
+  padding: 8px 0;
+}
+
+html[data-tv="true"] .cast-name,
+html[data-tv="true"] .detail-body h3 {
+  font-size: 1rem;
+}
+
+html[data-tv="true"] .runtime-badge {
+  font-size: 0.8rem;
+}
+
+/* The IMDb badge has a fixed height; 16 px clipped its baseline. */
+html[data-tv="true"] .mark {
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+html[data-tv="true"] .detail .hero-content h1 {
+  font-size: 3rem;
+}
+
+html[data-tv="true"] .detail .hero-content p {
+  font-size: 1.1rem;
+  max-width: 820px;
+}
+
+html[data-tv="true"] .chip {
+  font-size: 0.88rem;
+  padding: 6px 14px;
+}
+
+/* --- Player ------------------------------------------------------------ */
+
+/* The player's height is the screen minus the bar above it. globals.css
+   assumes a 52 px bar; TV-sized buttons made it 84, so the page ran 32 px
+   past the bottom of the screen with the control bar in that strip. */
+html[data-tv="true"] .player-bar {
+  height: 72px;
+  padding: 0 32px;
+  box-sizing: border-box;
+}
+
+html[data-tv="true"] .player-bar .btn {
+  padding: 10px 24px;
+}
+
+html[data-tv="true"] .player-bar .title {
+  font-size: 1.1rem;
+}
+
+html[data-tv="true"] .vds-player,
+html[data-tv="true"] .vds-player video,
+html[data-tv="true"] .player-stage video {
+  max-height: calc(100dvh - 72px);
+}
+
+/* "Next episode" on a TV: read from the sofa, and plainly the focused thing
+   (it takes focus as it appears, so OK plays the next one). */
+html[data-tv="true"] .up-next {
+  bottom: 120px;
+  padding: 18px 26px 18px 30px;
+  gap: 18px;
+}
+
+html[data-tv="true"] .up-next-label {
+  font-size: 1.6rem;
+}
+
+html[data-tv="true"] .up-next-title {
+  font-size: 1.15rem;
+}
+
+html[data-tv="true"] .up-next svg {
+  width: 36px;
+  height: 36px;
+}
+
+html[data-tv="true"] .up-next:focus,
+html[data-tv="true"] .up-next:focus-visible {
+  outline: 5px solid var(--accent);
+  outline-offset: 4px;
+  transform: scale(1.04);
+}
+
+/* The film's player page floats its bar over the video and fades it with
+   the controls on every screen now (globals.css); a TV only sizes it. */
+html[data-tv="true"] .player-bar-actions {
+  gap: 16px;
+}
+
+/* The player already fills a TV screen, and real fullscreen dropped the page
+   back to the WebView's 960 px layout. */
+html[data-tv="true"] .plyr__controls [data-plyr="fullscreen"] {
+  display: none;
+}
+
+/* A TV's volume is its remote's volume buttons: no mute button or volume
+   slider in the control bar. */
+html[data-tv="true"] .plyr__controls [data-plyr="mute"],
+html[data-tv="true"] .plyr__controls .plyr__volume,
+html[data-tv="true"] .plyr__controls [data-media-volume-slider] {
+  display: none;
+}
+
+/* Settings menu: it opened as a 65 px strip ("Captio…", "Speed N…") at
+   desktop text size. Wide enough for its labels, readable from a couch. */
+html[data-tv="true"] .plyr__menu__container {
+  min-width: 360px;
+  font-size: 1.05rem;
+}
+
+/* Menu items are .plyr__control too: the 52×52 px bar-button size below
+   squeezed each one so its label and value overlapped. */
+html[data-tv="true"] .plyr__menu__container .plyr__control {
+  width: 100%;
+  height: auto;
+  padding: 12px 18px;
+  font-size: 1.05rem;
+}
+
+/* Subtitle size is no longer set here: every screen takes the same share of
+   the picture's width (caption-size.ts, and the rule in globals.css), which
+   comes to the 48px this sheet used to ask for on a 1920-wide TV. */
+
+/* The video itself takes focus on a TV (OK = play/pause); no ring on it. */
+html[data-tv="true"] .vds-player:focus,
+html[data-tv="true"] .vds-player:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-tv="true"] .plyr__controls {
+  padding: 24px 32px;
+  gap: 12px;
+}
+
+html[data-tv="true"] .plyr__control {
+  width: 52px;
+  height: 52px;
+}
+
+html[data-tv="true"] .plyr__control svg {
+  width: 26px;
+  height: 26px;
+}
+
+html[data-tv="true"] .plyr__control:focus-visible,
+html[data-tv="true"] .plyr__control:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px rgba(91, 141, 239, 0.28);
+}
+
+html[data-tv="true"] .plyr__time {
+  font-size: 1rem;
+}
+
+/* --- Watch party room --------------------------------------------------- */
+
+/* The panel beside the player (chat, guest links, End) at TV size: it was a
+   360 px desktop sidebar with 14-16 px text and an 8x18 px menu button.
+   Reached with right past the control bar's last button (Player.tsx). */
+html[data-tv="true"] .party-room-grid {
+  grid-template-columns: minmax(0, 1fr) 480px;
+}
+
+html[data-tv="true"] .party-room-side,
+html[data-tv="true"] .party-room-side :is(p, span, input, button, li) {
+  font-size: 0.9rem;
+}
+
+html[data-tv="true"] .party-room-side h3,
+html[data-tv="true"] .party-room-side .party-chat-title {
+  font-size: 1rem;
+}
+
+html[data-tv="true"] .party-room-side button {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+html[data-tv="true"] .party-room-side .party-menu-btn {
+  min-width: 44px;
+}
+
+html[data-tv="true"] .party-room-side input {
+  min-height: 52px;
+  padding: 10px 14px;
+}
+
+/* Chat as an overlay instead of a column (PartyRoomClient): the film takes
+   the screen, and the chat opens over its right side, under the bar that
+   holds "‹ Back" and "Chat". */
+html[data-tv="true"] .party-room-grid.chat-overlay-mode {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A watch party on a TV is a film, full screen, exactly like the solo
+   player: no frame, no gutter, and the "‹ Back · Chat · title" bar lies over
+   the top of the picture and comes and goes with the controls. It stays up
+   while focus is on it, and while it has something to act on ("↩ 1:02:13",
+   "Sync me"). Status lines float over the film instead of pushing it down. */
+html[data-tv="true"] .party-page:has(.chat-overlay-mode) {
+  position: relative;
+  min-height: 100dvh;
+  background: #000;
+}
+
+html[data-tv="true"] .party-page:has(.chat-overlay-mode) > .player-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
+  transition: opacity 0.25s ease, visibility 0s linear 0s;
+}
+
+html[data-tv="true"]
+  .party-page:has(.chat-overlay-mode):has(.vds-player:not([data-controls])):not(:has(.player-bar :focus)):not(:has(.party-undo-jump, .party-sync-me))
+  > .player-bar {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+
+html[data-tv="true"] .party-room-grid.chat-overlay-mode {
+  padding: 0;
+  gap: 0;
+}
+
+html[data-tv="true"] .chat-overlay-mode .party-room-player {
+  border-radius: 0;
+}
+
+/* The screen's height has to reach .player-stage, which centres the picture
+   (place-items: center), as on the solo player. Without these the player was
+   only as tall as the film and sat at the top of the screen, a wide film with
+   most of the screen black below it (2026-10-14). */
+html[data-tv="true"] .party-room-grid.chat-overlay-mode {
+  flex: 1;
+  min-height: 100dvh;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+html[data-tv="true"] .chat-overlay-mode .party-room-player {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+html[data-tv="true"] .party-page:has(.chat-overlay-mode) :is(.vds-player, .vds-player video, .player-stage video) {
+  max-height: 100dvh;
+}
+
+html[data-tv="true"] .chat-overlay-mode > :is(.party-degraded-banner, .party-ended-banner) {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  max-width: 900px;
+}
+
+/* The party panel at TV size: read from a sofa, driven by a D-pad. A third
+   of the 1920px layout, below the bar; text around 20px; every control at
+   least 56px tall with an unmissable focus ring. */
+html[data-tv="true"] .party-chat-overlay {
+  top: 0;
+  left: auto;
+  width: 640px;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  border-top: 0;
+  border-left: 1px solid var(--border);
+}
+
+html[data-tv="true"] .party-sheet-handle {
+  display: none;
+}
+
+html[data-tv="true"] .party-overlay-bar {
+  padding: 16px 20px;
+  gap: 12px;
+}
+
+html[data-tv="true"] .party-overlay-tab,
+html[data-tv="true"] .party-overlay-close {
+  min-height: 56px;
+  padding: 0 24px;
+  font-size: 1.2rem;
+}
+
+html[data-tv="true"] .party-overlay-close {
+  width: auto;
+  height: auto;
+}
+
+html[data-tv="true"] .party-overlay-count,
+html[data-tv="true"] .party-overlay-tab .party-unread {
+  font-size: 1rem;
+}
+
+html[data-tv="true"] .party-chat-overlay :is(button, input, a):focus,
+html[data-tv="true"] .party-chat-overlay :is(button, input, a):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 8px rgba(91, 141, 239, 0.28);
+}
+
+/* The QR: in view, not behind a button. Nobody types with a remote. */
+html[data-tv="true"] .party-tv-qr {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 16px 20px 4px;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-tv="true"] .party-tv-qr img {
+  flex: none;
+  width: 190px;
+  height: 190px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+html[data-tv="true"] .party-tv-qr strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 1.35rem;
+}
+
+html[data-tv="true"] .party-tv-qr p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-messages {
+  padding: 16px 20px;
+  gap: 14px;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-message {
+  font-size: 1.3rem;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-message-time,
+html[data-tv="true"] .party-chat-overlay-variant .party-message-quote {
+  font-size: 1rem;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-message-system {
+  font-size: 1.1rem;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-message {
+  padding-right: 68px;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-message-actions-btn {
+  min-width: 56px;
+  min-height: 44px;
+  font-size: 1.3rem;
+  opacity: 1;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-message-actions button,
+html[data-tv="true"] .party-chat-overlay-variant .party-reaction {
+  min-height: 52px;
+  padding: 4px 16px;
+  font-size: 1.3rem;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-composer {
+  padding: 14px 20px;
+  gap: 12px;
+}
+
+html[data-tv="true"] .party-chat-overlay-variant .party-composer input,
+html[data-tv="true"] .party-chat-overlay-variant .party-composer button {
+  min-height: 60px;
+  font-size: 1.2rem;
+}
+
+html[data-tv="true"] .party-chat-overlay .party-overlay-scroll {
+  padding: 20px;
+  gap: 20px;
+}
+
+html[data-tv="true"] .party-person {
+  padding: 18px 20px;
+}
+
+html[data-tv="true"] .party-person-name {
+  font-size: 1.35rem;
+}
+
+html[data-tv="true"] .party-person-status {
+  font-size: 1.05rem;
+}
+
+html[data-tv="true"] .party-person-action,
+html[data-tv="true"] .party-overlay-end > .party-end-btn,
+html[data-tv="true"] .party-end-confirm-actions button {
+  min-height: 60px;
+  padding: 0 24px;
+  font-size: 1.2rem;
+}
+
+html[data-tv="true"] .party-end-confirm p {
+  font-size: 1.2rem;
+}
+
+html[data-tv="true"] .party-chat-overlay .party-guests :is(h3, p, span, input, button) {
+  font-size: 1.15rem;
+}
+
+html[data-tv="true"] .party-chat-overlay .party-guests :is(input, button) {
+  min-height: 56px;
+}
+
+html[data-tv="true"] .party-chat-toggle .party-unread {
+  min-width: 26px;
+  height: 26px;
+  line-height: 26px;
+  font-size: 0.85rem;
+}
+
+html[data-tv="true"] .party-chat-toggle:focus-visible,
+html[data-tv="true"] .party-chat-toggle:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Chat moved to a phone: the player takes the whole width again (the two-
+   column rule above would otherwise keep an empty 480 px column). */
+html[data-tv="true"] .party-room-grid.chat-detached {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* "Chat is on your other screen · Bring it back": reached with right past
+   the control bar, like the panel it replaces. */
+html[data-tv="true"] .party-chat-away {
+  font-size: 0.9rem;
+  padding: 12px 18px;
+}
+
+html[data-tv="true"] .party-chat-away button {
+  font-size: 0.9rem;
+  min-height: 44px;
+  padding: 8px 18px;
+}
+
+/* QR codes someone scans from the sofa: 116-140 px was a phone-at-arm's-
+   length size. */
+html[data-tv="true"] .party-chat-qr img {
+  width: 220px;
+  height: 220px;
+}
+
+html[data-tv="true"] .party-guest-qr {
+  height: 260px;
+  object-fit: contain;
+}
+
+/* Nothing a TV can do with either: its clipboard goes nowhere, and the app
+   has no tabs. The QR is the way to hand a link to someone. */
+html[data-tv="true"] .party-guest-row > button:first-of-type,
+html[data-tv="true"] .party-chat-head-actions > .party-chat-newtab {
+  display: none;
+}
+
+html[data-tv="true"] .party-ended-card {
+  max-width: 640px;
+}
+
+html[data-tv="true"] .party-ended-card p {
+  font-size: 0.95rem;
+}
+
+/* The way out of a header-less page (TvWayHome.tsx). */
+.tv-way-home {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 0;
+  padding: 28px 48px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+/* --- Browse & cast ------------------------------------------------------ */
+
+/* The phone's show/hide-filters checkbox: invisible, but still focusable, so
+   Browse opened with focus on a 1x1 nothing. The TV always shows the
+   sidebar, so it has no job here. */
+html[data-tv="true"] .bf-toggle {
+  display: none;
+}
+
+html[data-tv="true"] .dim-tab,
+html[data-tv="true"] .sort-btn {
+  font-size: 1rem;
+  padding: 10px 16px;
+}
+
+/*
+ * Browse, laid out for a 1920-wide screen and a remote.
+ *
+ * It was the desktop page with bigger type: a 240px filter column (180 once
+ * the TV's 48px edge was taken out) holding four tabs side by side at TV
+ * size, 24px avatars, and a grid whose column count fell out of whatever
+ * width was left. From a couch the column was the hard part to read and to
+ * hit, and it is the part the remote spends most time in.
+ *
+ * So: a filter column wide enough to read, with the four kinds as a 2x2 of
+ * real buttons; rows a remote can step through, with the count and the face
+ * at a size that carries; a heading and sort control at the grid's scale; and
+ * a fixed five posters across, so Left from the first column always means
+ * "back to the filters" and a row is the same five wherever you are.
+ */
+html[data-tv="true"] .browse-sidebar {
+  flex: 0 0 440px;
+  padding: 28px 24px 80px 48px;
+  /* Its own scroll, so a long list of directors moves under the remote
+     without dragging the grid along with it. */
+  max-height: 100vh;
+  scroll-padding: 120px 0;
+}
+
+html[data-tv="true"] .dim-tabs {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+
+html[data-tv="true"] .dim-tab {
+  font-size: 1.15rem;
+  padding: 16px 10px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+html[data-tv="true"] .sidebar-search {
+  margin-bottom: 16px;
+}
+
+html[data-tv="true"] .sidebar-search input {
+  font-size: 1.1rem;
+  padding: 16px 18px;
+  border-radius: 10px;
+}
+
+html[data-tv="true"] .value-row {
+  gap: 14px;
+  padding: 14px 16px;
+  font-size: 1.2rem;
+  border-radius: 10px;
+}
+
+html[data-tv="true"] .value-row .vcount {
+  font-size: 1rem;
+}
+
+html[data-tv="true"] .value-row .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 0.9rem;
+}
+
+/* The chosen filter stays findable while focus is off in the grid. */
+html[data-tv="true"] .value-row.active {
+  background: rgba(91, 141, 239, 0.24);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+html[data-tv="true"] .value-empty {
+  font-size: 1.05rem;
+  padding: 14px 16px;
+}
+
+html[data-tv="true"] .browse-topbar {
+  align-items: center;
+  gap: 18px;
+  padding: 28px 48px 18px 24px;
+}
+
+html[data-tv="true"] .browse-topbar h1 {
+  font-size: 2.2rem;
+}
+
+html[data-tv="true"] .browse-count {
+  font-size: 1.15rem;
+}
+
+html[data-tv="true"] .browse-topbar .sort-group {
+  padding: 6px;
+  gap: 6px;
+  border-radius: 14px;
+}
+
+html[data-tv="true"] .browse-topbar .sort-btn {
+  font-size: 1.1rem;
+  padding: 14px 22px;
+  border-radius: 10px;
+}
+
+html[data-tv="true"] .browse-main .grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 34px 24px;
+  /* The top gap keeps the first row's focus halo off the heading. */
+  padding: 10px 48px 80px 24px;
+}
+
+/* On the grid's left edge, which sits 24px in from the filter column. */
+html[data-tv="true"] .browse-main .person-head {
+  padding-left: 24px;
+}
+
+html[data-tv="true"] .browse-main .empty {
+  margin-left: 24px;
+}
+
+html[data-tv="true"] .value-row {
+  padding: 12px 14px;
+  font-size: 1.02rem;
+}
+
+html[data-tv="true"] .cast-card {
+  width: 150px;
+}
+
+html[data-tv="true"] .cast-card:focus .cast-photo {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+/* --- TV login / pairing ------------------------------------------------ */
+
+/* "Use this phone as a remote" is not for the television itself. */
+html[data-tv="true"] .auth-remote-links a[href*="remote"],
+html[data-tv="true"] .auth-remote-links span {
+  display: none;
+}
+
+.tv-pair {
+  display: grid;
+  gap: 22px;
+  justify-items: center;
+  text-align: center;
+}
+
+.tv-pair-code {
+  font-size: 3.2rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  padding: 18px 36px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.tv-pair-url {
+  font-size: 1.3rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tv-pair-qr {
+  background: #fff;
+  padding: 14px;
+  border-radius: 12px;
+  line-height: 0;
+}
+
+.tv-pair-qr svg {
+  display: block;
+  width: 200px;
+  height: 200px;
+}
+
+.tv-pair-status {
+  color: var(--muted);
+  font-size: 1rem;
+  min-height: 1.5em;
+}
+
+.tv-pair-toggle {
+  margin-top: 8px;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 0.95rem;
+  padding: 10px;
+}
+
+/* --- Picks -------------------------------------------------------------- */
+
+/* The same rows on the rows' 48 px edge. The tile under the remote's focus
+   opens as a hovered one does on a desktop; a television reports no hover,
+   so the open-tile rules are repeated here rather than left to globals.css's
+   (hover: hover) block.
+
+   Sized for a 540 px tall screen, which is what this TV gives a page: a
+   plain row's 260 px poster would leave an open tile's writeup below the
+   bottom edge. At 160 px the focused tile, centred by the focus engine,
+   shows its poster, its number and five lines of text with nothing cut. */
+html[data-tv="true"] .pk-row {
+  --pk-w: 160px;
+  --pk-gap: 22px;
+  --pk-room: 11rem;
+  margin: 0 0 40px;
+}
+
+html[data-tv="true"] .pk-row:not(.is-ranked):not(.is-labelled) {
+  --pk-gap: 36px;
+}
+
+html[data-tv="true"] .pk-head {
+  padding: 0 48px;
+  margin: 0 0 12px;
+}
+
+html[data-tv="true"] .pk-head h2 {
+  font-size: 1.7rem;
+}
+
+/* The pick's title is a link to its page: a ring that hugs the words. */
+html[data-tv="true"] .pk-head h2 a {
+  display: inline-block;
+  padding: 2px 6px;
+  margin-left: -6px;
+}
+
+html[data-tv="true"] .pk-rail {
+  padding-top: 14px;
+  padding-bottom: var(--pk-room);
+  margin-bottom: calc(-1 * var(--pk-room));
+  overflow-y: hidden;
+}
+
+html[data-tv="true"] .pk-tile {
+  height: calc(var(--pk-w) * 1.5 + var(--pk-below));
+}
+
+/* One indicator per tile: the card's own ring, not the global outline. */
+html[data-tv="true"] .pk-tile:focus,
+html[data-tv="true"] .pk-tile:focus-visible {
+  width: calc(var(--pk-w) * 1.12);
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-tv="true"] .pk-tile.is-still:focus,
+html[data-tv="true"] .pk-tile.is-still:focus-visible {
+  width: calc(var(--pk-w) * 1.78 * 1.08);
+}
+
+html[data-tv="true"] .pk-tile:focus .pk-card {
+  background: var(--surface);
+  box-shadow:
+    0 0 0 10px var(--surface),
+    0 0 0 13px var(--text),
+    0 30px 60px -6px rgba(0, 0, 0, 0.9);
+}
+
+html[data-tv="true"] .pk-tile:focus .pk-art {
+  border-color: var(--warm);
+}
+
+html[data-tv="true"] .pk-tile:focus .pk-num,
+html[data-tv="true"] .pk-tile:focus .pk-word {
+  color: var(--warm);
+}
+
+/* One line still: a wrapped title would push the last line of text off. */
+html[data-tv="true"] .pk-tile:focus .pk-name {
+  white-space: nowrap;
+}
+
+html[data-tv="true"] .pk-tile:focus .pk-text {
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  color: #dbe0ea;
+}
+
+/* The remote's focus moves along the row and scrolls it; a pointer's arrows
+   would only be two more things for the D-pad to land on. */
+html[data-tv="true"] .pk-arrow {
+  display: none;
+}
+
+html[data-tv="true"] .pk-list {
+  padding: 0 48px;
+  max-width: 1300px;
+}
+
+html[data-tv="true"] .pk-entry-row {
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 28px;
+}
+
+html[data-tv="true"] .pk-list.is-ranked .pk-entry-row {
+  grid-template-columns: 5rem 150px minmax(0, 1fr);
+}
+
+html[data-tv="true"] .pk-panels {
+  max-width: 1100px;
+}
+
+/* --- Remote-sized targets and couch-sized text (audit, every page) -------- */
+
+/* Header: the wordmark link (106x23) and the bell (31x31) were the smallest
+   things to land on; the bell's count was 12 px. */
+html[data-tv="true"] .appbar .brand {
+  padding: 8px 6px;
+}
+
+html[data-tv="true"] .bell-btn {
+  padding: 10px;
+}
+
+html[data-tv="true"] .bell-badge {
+  min-width: 22px;
+  height: 22px;
+  font-size: 0.8rem;
+}
+
+/* Rating stars: each half-star is its own stop (left/right move half a
+   star). At 24 px a half was a 12x24 target with a ring to match. */
+html[data-tv="true"] .star-picker {
+  --star-size: 44px !important;
+}
+
+/* A preview of what OK will set: the stars fill up to the focused half,
+   as hovering does with a mouse. */
+html[data-tv="true"] .star-picker .star:has(~ .star .star-hit:focus) .star-fill,
+html[data-tv="true"] .star-picker .star:has(.star-hit-right:focus) .star-fill {
+  clip-path: inset(0 0 0 0);
+}
+
+html[data-tv="true"] .star-picker .star:has(.star-hit-left:focus) .star-fill {
+  clip-path: inset(0 50% 0 0);
+}
+
+html[data-tv="true"] .star-picker:has(.star-hit:focus) .star:has(.star-hit:focus) ~ .star .star-fill {
+  clip-path: inset(0 100% 0 0);
+}
+
+/* Links out of the site read as plain text on a TV: there is no browser to
+   open them in, and the D-pad skips them (spatial-nav.ts). The trailer's
+   YouTube link is a button and stays. */
+html[data-tv="true"] a[target="_blank"]:not([href*="youtube.com"]):not([href*="youtu.be"]) {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: none;
+}
+
+/* Film page: the Post button, the links under quotes and content notes, the
+   version label. */
+html[data-tv="true"] .btn-post {
+  font-size: 0.9rem;
+  padding: 10px 22px;
+}
+
+html[data-tv="true"] .blurb-link,
+html[data-tv="true"] .content-warning-attribution a {
+  display: inline-block;
+  padding: 8px 0;
+}
+
+html[data-tv="true"] .version-picker > span:first-child,
+html[data-tv="true"] .season-meta,
+html[data-tv="true"] .person-facts,
+html[data-tv="true"] .subtitle-label + span {
+  font-size: 0.9rem;
+}
+
+/* Picks rows: written for the 960x540 page this TV used to get, so at the
+   real 1920x1080 the tiles were small and their text 13-16 px. */
+html[data-tv="true"] .pk-row {
+  --pk-w: 210px;
+  --pk-room: 14rem;
+}
+
+html[data-tv="true"] .pk-for-you {
+  font-size: 0.8rem;
+  padding: 3px 12px;
+}
+
+html[data-tv="true"] .pk-name {
+  font-size: 1rem;
+}
+
+html[data-tv="true"] .pk-text,
+html[data-tv="true"] .pk-source {
+  font-size: 0.9rem;
+}
+
+/* A pick's page: "‹ Picks" and the titles in its list. */
+html[data-tv="true"] .pk-back {
+  display: inline-block;
+  padding: 10px 4px;
+  font-size: 0.9rem;
+}
+
+/* Next's built-in 404 text. */
+html[data-tv="true"] .not-found-tv h1 {
+  font-size: 2rem;
+}
+
+/* A comment's Reply / Edit / Delete were 18 px-tall text at 15 px. */
+html[data-tv="true"] .comment-actions button {
+  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+
+/* A pick's page: the title links in its list were 26 px tall. */
+html[data-tv="true"] .pk-list-body a {
+  display: inline-block;
+  padding: 6px 0;
+}
+
+/* Chat moved to a phone: leave room under the player for the "Bring it
+   back" bar, which otherwise sat below the bottom of the screen. */
+html[data-tv="true"] .party-room-grid.chat-detached .vds-player,
+html[data-tv="true"] .party-room-grid.chat-detached .vds-player video {
+  max-height: calc(100dvh - 72px - 120px);
+}
+
+/* "Read on Wikipedia →" goes nowhere on a TV; the quote keeps its "— Wikipedia". */
+html[data-tv="true"] .blurb-link {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-tv="true"] .poster-art,
+  html[data-tv="true"] a:focus-visible,
+  html[data-tv="true"] button:focus-visible {
+    transition: none;
+  }
+}
+
+/* "How was it?" on a TV: larger, and room for the phone QR code beside it. */
+html[data-tv="true"] .end-prompt {
+  width: min(820px, 90%);
+  padding: 30px 34px;
+}
+
+html[data-tv="true"] .end-prompt h2 {
+  font-size: 1.8rem;
+}
+
+html[data-tv="true"] .end-prompt .star-picker {
+  --star-size: 44px !important;
+}
+
+html[data-tv="true"] .end-prompt-qr svg {
+  width: 210px;
+  height: 210px;
+}
+
+html[data-tv="true"] .end-prompt-qr figcaption {
+  font-size: 1rem;
+}
+
+/* "Read more" QR codes on a TV, large enough to scan from the sofa. */
+html[data-tv="true"] .end-reading-qrs li {
+  width: 170px;
+}
+
+html[data-tv="true"] .end-reading-qr svg {
+  width: 150px;
+  height: 150px;
+}
+
+html[data-tv="true"] .end-reading-title {
+  font-size: 0.95rem;
+}
+
+/* Season headings in the episode page's row, read from the sofa. */
+html[data-tv="true"] .row-scroll--marked {
+  padding-top: 46px;
+}
+
+html[data-tv="true"] .poster-marker {
+  bottom: calc(100% + 10px);
+  padding: 5px 14px;
+  font-size: 0.95rem;
+}
+
+/* The Pluto-style guide from the sofa: the preview and what is on fill the
+   top, rows and blocks big enough to read, the focused block plain to see. */
+html[data-tv="true"] .lg {
+  padding: 24px 48px 24px;
+}
+
+html[data-tv="true"] .lg-top {
+  grid-template-columns: min(760px, calc(40vh * 16 / 9)) minmax(0, 1fr);
+  gap: 40px;
+  margin-bottom: 28px;
+}
+
+html[data-tv="true"] .lg-info-when {
+  font-size: 1.15rem;
+}
+
+html[data-tv="true"] .lg-info-title {
+  font-size: 2.8rem;
+}
+
+html[data-tv="true"] .lg-info-line,
+html[data-tv="true"] .lg-info-channel,
+html[data-tv="true"] .lg-info-overview {
+  font-size: 1.2rem;
+}
+
+html[data-tv="true"] .lg-row {
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 84px;
+}
+
+html[data-tv="true"] .lg-times {
+  min-height: 44px;
+  font-size: 1.05rem;
+}
+
+html[data-tv="true"] .lg-chan-name {
+  font-size: 1.25rem;
+}
+
+html[data-tv="true"] .lg-chan-number {
+  font-size: 1.15rem;
+}
+
+html[data-tv="true"] .lg-prog-title {
+  font-size: 1.15rem;
+}
+
+html[data-tv="true"] .lg-prog-line {
+  font-size: 0.95rem;
+}
+
+html[data-tv="true"] .lg-prog:focus {
+  box-shadow: 0 0 0 4px var(--accent);
+}
+
+html[data-tv="true"] .lg-chan:focus {
+  outline: 4px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Live TV on a TV: bigger cards, and channels are the first thing on Home. */
+html[data-tv="true"] .live-channel-art {
+  width: 280px;
+}
+
+html[data-tv="true"] .live-channel-name {
+  font-size: 1.5rem;
+}
+
+html[data-tv="true"] .on-now-tile {
+  width: 340px;
+}
+
+html[data-tv="true"] .live-badge {
+  font-size: 1.05rem;
+}
+
+/* "Choose something for me" on a TV: read from across the room. */
+html[data-tv="true"] .pick-sheet {
+  width: min(900px, 92vw);
+  padding: 28px 34px 18px;
+}
+html[data-tv="true"] .pick-head h2 { font-size: 1.6rem; }
+html[data-tv="true"] .pick-filter-label { font-size: 1rem; }
+html[data-tv="true"] .pick-option {
+  font-size: 1.05rem;
+  padding: 12px 20px;
+}
+html[data-tv="true"] .pick-option:focus,
+html[data-tv="true"] .pick-close:focus {
+  outline: 4px solid var(--accent);
+  outline-offset: 3px;
+}
+html[data-tv="true"] .pick-poster { width: 180px; }
+html[data-tv="true"] .pick-card-body { min-height: 270px; }
+html[data-tv="true"] .pick-title { font-size: 1.8rem; }
+html[data-tv="true"] .pick-facts,
+html[data-tv="true"] .pick-why { font-size: 1.1rem; }
+html[data-tv="true"] .pick-overview { font-size: 1.02rem; -webkit-line-clamp: 3; }
+html[data-tv="true"] .pick-hint { font-size: 0.95rem; }

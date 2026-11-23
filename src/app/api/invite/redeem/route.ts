@@ -1,3 +1,4 @@
+import { logEvent } from "@/lib/events";
 import { getClientIp, getUserAgent } from "@/lib/ip";
 import { claimInvite, releaseInviteClaim } from "@/lib/invites";
 import {
@@ -15,7 +16,7 @@ import {
   REDEEM_LIMIT,
   refundRateLimit,
 } from "@/lib/ratelimit";
-import { createUserAndSession, sessionCookie } from "@/lib/session";
+import { createUserAndSession, signInCookies, withCookies } from "@/lib/session";
 import {
   readJsonBody,
   validatePassword,
@@ -119,7 +120,9 @@ export async function POST(request: Request): Promise<Response> {
 
     // Step 3 of the brief. If this throws, the catch below deletes the user
     // rather than leaving an account with default (unrestricted) permissions.
-    await applyRestrictedPolicy(jellyfinUserId);
+    // A newly redeemed invite is never a suspended account — this is the one
+    // call site that can state that as a fact rather than looking it up.
+    await applyRestrictedPolicy(jellyfinUserId, { langloisMode: claim.langloisMode, suspended: false });
 
     // Log the new user in through the normal path so the token in the session
     // row is a real user token, not the admin key.
@@ -138,6 +141,7 @@ export async function POST(request: Request): Promise<Response> {
       jellyfinDeviceId: deviceId,
       userAgent: getUserAgent(request),
       ip,
+      langloisMode: claim.langloisMode,
     });
 
     // A successful redemption should not count against the limiter — someone
@@ -147,7 +151,7 @@ export async function POST(request: Request): Promise<Response> {
 
     return Response.json(
       { ok: true, username, redirect: "/" },
-      { status: 201, headers: { ...NO_STORE, "Set-Cookie": sessionCookie(sessionId) } },
+      { status: 201, headers: withCookies(NO_STORE, signInCookies(request, sessionId)) },
     );
   } catch (error) {
     // --- 4. COMPENSATE ----------------------------------------------------
@@ -163,6 +167,14 @@ export async function POST(request: Request): Promise<Response> {
             "automatic cleanup failed, delete it manually in the Jellyfin dashboard.",
           cleanupError,
         );
+        logEvent({
+          category: "internal_api",
+          severity: "critical",
+          source: "invite_redeem",
+          message: `Orphaned Jellyfin user ${jellyfinUserId} (${username}) — cleanup failed`,
+          detail: { jellyfinUserId, error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError) },
+          username,
+        });
       }
     }
     releaseInviteClaim(claim.inviteId);
@@ -173,18 +185,34 @@ export async function POST(request: Request): Promise<Response> {
       );
 
       if (error.status === 0) {
+        logEvent({
+          category: "internal_api",
+          severity: "error",
+          source: "invite_redeem",
+          message: "Jellyfin unreachable during invite redemption",
+          detail: { error: error.message },
+          username,
+        });
         return Response.json(
           { error: "upstream_unavailable", message: "The media server is not responding. Your invite has not been used — try again shortly." },
           { status: 502, headers: NO_STORE },
         );
       }
       if (error.status === 400 || error.status === 409) {
-        // Overwhelmingly the "username already exists" case.
+        // Overwhelmingly the "username already exists" case — routine, not logged.
         return Response.json(
           { error: "username_taken", message: "That username is not available. Pick another." },
           { status: 409, headers: NO_STORE },
         );
       }
+      logEvent({
+        category: "internal_api",
+        severity: "error",
+        source: "invite_redeem",
+        message: `Jellyfin rejected invite redemption (${error.status})`,
+        detail: { status: error.status, body: error.body },
+        username,
+      });
       return Response.json(
         { error: "upstream_error", message: "The media server rejected the request. Your invite has not been used." },
         { status: 502, headers: NO_STORE },
@@ -192,6 +220,14 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     console.error("[invite/redeem] failed:", error);
+    logEvent({
+      category: "internal_api",
+      severity: "error",
+      source: "invite_redeem",
+      message: "Invite redemption failed",
+      detail: { error: error instanceof Error ? error.message : String(error) },
+      username,
+    });
     return Response.json(
       { error: "internal_error", message: "Could not complete signup. Your invite has not been used." },
       { status: 500, headers: NO_STORE },

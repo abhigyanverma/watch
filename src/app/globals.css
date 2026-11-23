@@ -381,6 +381,32 @@ button.secondary {
   padding: 0 20px 40px;
 }
 
+/* Episode stills are landscape (4:3 or 16:9), never 2:3. Cropping one into a
+   poster keeps ~37% of the frame width and upscales a 300px-wide still into a
+   480px-tall box, which is what made episode artwork look soft and arbitrarily
+   cropped. A wider card at 16:9 scales the same still *down* instead. */
+.poster--still {
+  width: 288px;
+}
+
+.poster--still .poster-art {
+  aspect-ratio: 16 / 9;
+}
+
+.grid--still {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+@media (max-width: 640px) {
+  .poster--still {
+    width: 232px;
+  }
+
+  .grid--still {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+
 .grid .poster {
   width: 100%;
 }
@@ -530,7 +556,11 @@ button.secondary {
   white-space: nowrap;
 }
 
+/* One declaration for both the /watch page and the party room — this used to
+   be split across two rules in different sections of this file. */
 .player-stage {
+  position: relative;
+  width: 100%;
   flex: 1;
   display: grid;
   place-items: center;
@@ -559,10 +589,69 @@ button.secondary {
   margin-bottom: 6px;
 }
 
+/* A channel between programmes (LiveIntermission): the next one's picture,
+   dimmed, under what it is and how long until it starts. */
+.live-intermission {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.live-intermission-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.28;
+  filter: blur(2px);
+}
+
+.live-intermission-text {
+  position: relative;
+  max-width: 820px;
+  padding: 24px;
+  text-align: center;
+}
+
+.live-intermission-label {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: clamp(0.9rem, 2vw, 1.3rem);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.live-intermission-title {
+  margin: 0;
+  font-size: clamp(1.6rem, 4.5vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.live-intermission-line {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2.4vw, 1.6rem);
+}
+
+.live-intermission-count {
+  margin: 28px 0 0;
+  font-size: clamp(2.2rem, 7vw, 5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .empty {
   padding: 60px 20px;
   text-align: center;
   color: var(--muted);
+}
+
+/* A page-level empty state sits straight in body, beside .page-head, and
+   without this ran edge to edge while the heading above it was inset. */
+body > .empty {
+  margin-inline: 20px;
 }
 
 /* ---------------------------------------------------------------- *
@@ -677,6 +766,46 @@ button.job-control:hover:not(:disabled) {
 
 .poster-link {
   display: block;
+}
+
+/* Season headings in a row of every episode (the episode page's "Episodes").
+   The row makes room above its cards; each season's first card carries its
+   heading there, and a rule down its left edge keeps the break between
+   seasons visible mid-scroll, where "Episode 12, Episode 1" was all there was. */
+.row-scroll--marked {
+  padding-top: 36px;
+}
+
+.poster--marked:not(:first-child) {
+  margin-left: 16px;
+}
+
+.poster--marked:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: -32px;
+  bottom: 6px;
+  left: -15px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, var(--accent), rgba(255, 255, 255, 0));
+}
+
+.poster-marker {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  padding: 4px 11px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .list-overlay {
@@ -1134,16 +1263,100 @@ a.curator-card:hover {
   font-size: 0.85rem;
 }
 
-.person-bio {
+/* Named holes in a season's numbering, under the row they belong to. Quiet on
+   purpose: it is a footnote about the library, not a problem the viewer can
+   act on. */
+.season-gap {
+  margin: -6px 20px 18px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.season-gap::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 1px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: var(--warm-line);
+}
+
+/* A curator's pick, on the film it was sent about. Warm-edged rather than
+   card-shaped: it is a voice, not another panel of metadata. */
+.curator-note {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  max-width: 620px;
+  border-left: 2px solid var(--warm);
+  background: rgba(255, 217, 160, 0.06);
+  border-radius: 0 8px 8px 0;
+}
+
+.curator-note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--warm);
+}
+
+.curator-note-head time {
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.curator-note blockquote {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.person-bio-wrap {
   margin: 10px 0 0;
+  max-width: 620px;
+}
+
+.person-bio {
+  margin: 0;
   color: #cdd4e0;
   font-size: 0.9rem;
-  max-width: 620px;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* Expanded: drop the clamp entirely rather than raising the line count, so a
+   bio of any length reads in full. */
+.person-bio-open {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+
+.person-bio-toggle {
+  width: auto;
+  margin-top: 6px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.person-bio-toggle:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 700px) {
@@ -1175,11 +1388,6 @@ a.curator-card:hover {
  * Player (Vidstack)
  * ---------------------------------------------------------------- */
 
-.player-stage {
-  position: relative;
-  width: 100%;
-}
-
 .vds-player {
   width: 100%;
   max-height: calc(100dvh - 52px);
@@ -1197,11 +1405,326 @@ a.curator-card:hover {
   background: #000;
 }
 
+/*
+ * True browser fullscreen (the expand-icon button, not our own in-page
+ * "theater mode"): the player leaves normal document flow entirely and is
+ * promoted to the UA's fullscreen top layer, so .player-stage's grid
+ * centering no longer has any say over it. The `max-height: calc(100dvh -
+ * 52px)` above exists to leave room for our own header bar above the
+ * player in the WINDOWED view — that header doesn't exist in fullscreen,
+ * so the same 52px was being subtracted from a screen that had nothing to
+ * subtract it for, leaving a same-sized gap at the bottom (fullscreen
+ * elements are top-anchored by the UA by default, not vertically centered,
+ * so that shortfall never got redistributed as an even top/bottom letterbox
+ * the way it does in the windowed view's centered grid). Cleared here for
+ * both plausible fullscreen targets (whichever the browser actually
+ * promotes) and centered explicitly instead of relying on an ancestor's
+ * grid, which fullscreen promotion bypasses.
+ */
+.vds-player:fullscreen,
+.player-stage:fullscreen {
+  max-height: none;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+
+.vds-player:-webkit-full-screen,
+.player-stage:-webkit-full-screen {
+  max-height: none;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+
+.vds-player:fullscreen video,
+.player-stage:fullscreen video,
+.vds-player:-webkit-full-screen video,
+.player-stage:-webkit-full-screen video {
+  max-height: 100vh;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The video's 100% is of Vidstack's provider box, which as a flex item of
+   the fullscreen player shrank to the video's own size: a 640x360 episode
+   (Nathan For You, 2026-11-04) sat tiny in the middle of a 1080p screen. */
+.vds-player:fullscreen [data-media-provider],
+.player-stage:fullscreen [data-media-provider],
+.vds-player:-webkit-full-screen [data-media-provider],
+.player-stage:-webkit-full-screen [data-media-provider] {
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * The film gets the whole screen, as on Netflix: on its own player page (not
+ * a watch party, whose bar sits above a grid) the "‹ Back / title / Start
+ * over / Next episode" bar lies see-through over the top of the video and
+ * comes and goes with the control bar, on a computer, a phone and a TV
+ * alike. Vidstack marks the player with data-controls while its controls
+ * are showing: they hide after a moment with no mouse, touch or key, and
+ * stay while paused. The video gets the full height in return. A page that
+ * could not play keeps its bar, since there are no controls to follow. On a
+ * phone in landscape the app also hides Android's own bars (MainActivity).
+ */
+.player-page:has(.player-stage):not(:has(.party-room-grid)) {
+  position: relative;
+}
+
+.player-page:has(.player-stage):not(:has(.party-room-grid)) > .player-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
+  transition: opacity 0.25s ease, visibility 0s linear 0s;
+}
+
+.player-page:has(.vds-player:not([data-controls])):not(:has(.party-room-grid)) > .player-bar,
+.dl-player:has(.vds-player:not([data-controls])) .dl-player-back {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+
+.dl-player .dl-player-back {
+  transition: opacity 0.25s ease, visibility 0s linear 0s;
+}
+
+/* Every rule that left 52px for the bar above, or the player sat 26px low
+   with its bottom cut off. */
+.player-page:not(:has(.party-room-grid)) .vds-player,
+.player-page:not(:has(.party-room-grid)) .vds-player video,
+.player-page:not(:has(.party-room-grid)) .player-stage video,
+.player-page:not(:has(.party-room-grid)) .player-skeleton,
+.dl-player .vds-player,
+.dl-player .vds-player video {
+  max-height: 100dvh;
+}
+
+/* Start over and Next episode, at the right end of the bar (Player.tsx). */
+.player-bar .title {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-bar-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.player-bar-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+}
+
+/* A phone held upright has room for the icons only; each keeps its name
+   for screen readers (aria-label). */
+@media (max-width: 560px) {
+  .player-bar-label {
+    display: none;
+  }
+}
+
+/*
+ * Hide the pointer with the controls in fullscreen. Vidstack's Plyr sheet
+ * has this rule, but on the layout's root (.plyr), which is
+ * pointer-events: none so clicks reach the video. An element that is never
+ * hit-tested is never the one under the pointer, so its cursor never showed:
+ * the pointer sat over the video and letterbox, siblings of .plyr, and
+ * stayed. Set here on the player that holds all of them.
+ */
+.vds-player:has(.plyr--fullscreen-active.plyr--hide-controls),
+.vds-player:has(.plyr--fullscreen-active.plyr--hide-controls) * {
+  cursor: none;
+}
+
+/* Captions on the picture's bottom edge, not the stage's: see the
+   --caption-lift effect in Player.tsx. */
+.player-stage .plyr__captions {
+  bottom: var(--caption-lift, 0px);
+}
+
+/*
+ * One subtitle size against the picture on every screen: --caption-size is
+ * measured in Player.tsx (caption-size.ts) and replaces the player sheet's
+ * fixed steps by window width. Three classes deep so it wins over those and
+ * over the sheet's fullscreen rule, whichever order the sheets load in.
+ * Everything around the text is in em, so the box scales with it.
+ */
+.player-stage .plyr .plyr__captions {
+  font-size: var(--caption-size, 18px);
+  line-height: 1.3;
+  padding-bottom: 0.75em;
+}
+
+.player-stage .plyr .plyr__caption {
+  background: rgba(0, 0, 0, 0.72);
+  padding: 0.08em 0.3em;
+}
+
 .player-note {
   margin: 8px 0 0;
   padding: 0 16px;
   font-size: 0.78rem;
   color: var(--muted);
+}
+
+/*
+ * Plyr's volume slider is `flex: 1 1 0%` up to a 128px cap — on a phone
+ * control bar that's most of the remaining width once the other buttons
+ * take their share. In portrait, collapse it to a popup that only shows
+ * while the mute button (or the slider itself) has focus, the way a tap
+ * on a volume icon behaves everywhere else — :focus-within works here
+ * because Plyr already renders the mute button and the slider as
+ * siblings inside one .plyr__volume container.
+ */
+@media (max-width: 700px) and (orientation: portrait) {
+  /* Prefixed with .vds-player: Vidstack's Plyr stylesheet loads after this
+     file with equal-specificity rules, and won every tie. */
+  .vds-player .plyr__volume {
+    max-width: none;
+    /* Plyr also sets min-width: 80px and width: 20%. Without these two the
+       collapse never happened: volume kept 105px of a 360px bar and the
+       seek bar was left 27px wide. */
+    min-width: 0;
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .vds-player .plyr__volume .plyr__slider {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: 120px;
+    max-width: 120px;
+    min-width: 120px;
+    padding: 12px 14px;
+    background: rgba(0, 0, 0, 0.85);
+    border-radius: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+    z-index: 3;
+  }
+
+  .vds-player .plyr__volume:focus-within .plyr__slider {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Even with volume collapsed, play, time, CC, settings and fullscreen left
+     the seek bar ~67px on a 360px phone - too short to aim at a scene in a
+     two-hour film. It gets a full-width row of its own above the buttons. */
+  .vds-player .plyr__controls {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .vds-player .plyr__controls .plyr__progress__container {
+    order: -1;
+    flex: 1 0 100%;
+    margin-left: 0;
+    padding-inline: 6px;
+  }
+
+  .vds-player .plyr__controls .plyr__time {
+    margin-right: auto;
+  }
+
+  /* Plyr pushes everything after the play button right with an auto margin;
+     sharing the free space with the time's left it floating mid-row. */
+  .vds-player .plyr__controls .plyr__controls__item:first-child {
+    margin-right: 0;
+  }
+}
+
+/*
+ * Mobile tap-gesture overlay (Player.tsx): three invisible zones over the
+ * video, a big center play/pause button, and a brief +/-10s flash. Touch
+ * devices only — (hover: none) and (pointer: coarse) targets an actual
+ * touch-primary device regardless of viewport width or orientation, unlike
+ * the width-based breakpoints used elsewhere on this page, so a phone in
+ * landscape fullscreen still gets it and a narrow desktop window does not.
+ */
+.mobile-tap-zones,
+.mobile-center-toggle,
+.mobile-seek-flash {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mobile-tap-zones {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    /* Above the video, below the control layer. Not 2: .plyr__controls' z-index
+       of 3 only counts inside .plyr, which is itself at z-index 1, so 2 put
+       these zones over the play button and seek bar and every tap on a phone
+       landed here instead (found 2026-10-14). .plyr lets taps on its empty
+       areas through (pointer-events: none), so the zones still get those. */
+    z-index: 0;
+  }
+
+  .mobile-tap-zone {
+    flex: 1 1 0%;
+    height: 100%;
+  }
+
+  .mobile-center-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    z-index: 2;
+  }
+
+  .mobile-seek-flash {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .mobile-seek-flash-back {
+    left: 12%;
+  }
+
+  .mobile-seek-flash-forward {
+    right: 12%;
+  }
 }
 
 /* ---------------------------------------------------------------- *
@@ -1233,12 +1756,45 @@ a.curator-card:hover {
   margin-top: 14px;
 }
 
+/* The fetch-subtitles chip is a <button>, and the global button style gave it
+   the accent fill under the chip's muted grey text: unreadable. */
+button.chip {
+  background: transparent;
+  color: var(--accent);
+  border-color: rgba(91, 141, 239, 0.45);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+button.chip:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
 .subtitle-label {
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
   margin-right: 2px;
+}
+
+/* DoesTheDogDie's required attribution — deliberately plain-text-adjacent
+   rather than chip-styled, so it doesn't read as one more content note
+   among the others. */
+.content-warning-attribution {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.content-warning-attribution a {
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.subtitle-fetch-note {
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 /* Technical detail, at the bottom, as one quiet line rather than a grid of
@@ -1331,6 +1887,10 @@ a.curator-card:hover {
   .curator-grid {
     padding: 0 14px;
   }
+  /* Same 14px gutter as the sections under it (Picks, My list). */
+  .page-head {
+    padding: 16px 14px 4px;
+  }
 }
 
 /* Holds the player's space while its client-only bundle loads, so the page
@@ -1416,6 +1976,128 @@ a.curator-card:hover {
 .rating-primary .rating-value {
   font-size: 1.5rem;
   line-height: 1.1;
+}
+
+/* The Accolade cell sits inline in the same row as IMDb/RT/Metacritic —
+   same card shape, amber-tinted like the rest of the curator-authored
+   surfaces (--warm), with a serif rank/badge to read as a distinct kind
+   of fact rather than another numeric score. */
+.rating.accolade {
+  border-color: var(--warm-line);
+  background: linear-gradient(180deg, rgba(255, 217, 160, 0.08), transparent 70%), var(--surface);
+}
+
+.rating.accolade .rating-value {
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  color: var(--warm);
+}
+
+.rating.accolade .rating-source {
+  color: var(--warm);
+}
+
+/* ---------------------------------------------------------------- *
+ * Accolades: blurb quote + trivia list, below the ratings row
+ * ---------------------------------------------------------------- */
+
+.blurb-card {
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: var(--panel-edge);
+  border-left: 3px solid var(--warm);
+  border-radius: 12px;
+  padding: 16px 18px;
+  backdrop-filter: blur(12px);
+  margin-top: 14px;
+}
+
+.blurb-quote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+  color: #dbe0ea;
+  font-size: 0.96rem;
+  font-style: italic;
+  line-height: 1.55;
+}
+
+.blurb-quote b, .blurb-quote i, .blurb-quote u, .blurb-quote s, .blurb-quote sub, .blurb-quote sup {
+  font-style: inherit;
+}
+
+.blurb-source {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.blurb-source-name {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.blurb-link {
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+
+.blurb-link:hover {
+  text-decoration: underline;
+}
+
+.accolade-link {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+.accolade-link:hover {
+  text-decoration: underline;
+}
+
+.trivia-card {
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: var(--panel-edge);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  padding: 16px 18px;
+  backdrop-filter: blur(12px);
+  margin-top: 14px;
+}
+
+.trivia-card h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #e8ecf3;
+}
+
+.trivia-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trivia-list li {
+  padding-left: 14px;
+  border-left: 2px solid var(--border);
+  font-size: 0.88rem;
+  color: #dbe0ea;
+  line-height: 1.5;
+}
+
+.trivia-source {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- *
@@ -1623,6 +2305,125 @@ a.curator-card:hover {
   }
   .auth-brand {
     align-self: end;
+  }
+}
+
+/* --- Who's watching? (/profiles) ---------------------------------- */
+
+/* Tiles across the room, not a form in a card: one column, no panel. */
+.auth-layout:has(.who-watching) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "brand"
+    "panel";
+  justify-items: center;
+  max-width: 1200px;
+}
+
+.auth-panel:has(.who-watching) {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.who-watching {
+  text-align: center;
+}
+
+.who-watching-title {
+  margin: 0 0 32px;
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.who-watching-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+}
+
+.who-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 148px;
+  padding: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.who-avatar {
+  width: 124px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  background: hsl(var(--who-hue, 220) 45% 42%);
+  color: #fff;
+  font-size: 3.2rem;
+  font-weight: 700;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.who-add .who-avatar {
+  border: 2px dashed rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.who-tile:hover,
+.who-tile:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.who-tile:hover .who-avatar,
+.who-tile:focus-visible .who-avatar {
+  border-color: #fff;
+  transform: scale(1.06);
+}
+
+.who-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+}
+
+/* "Watching now" under the account in use, and "Switching…" while it goes:
+   a line of its own, so a long name is not cut short by it. */
+.who-note {
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 560px) {
+  .who-tile {
+    width: 108px;
+  }
+  .who-avatar {
+    width: 90px;
+    height: 90px;
+    font-size: 2.3rem;
   }
 }
 
@@ -2249,4 +3050,5153 @@ button:focus-visible {
   .appbar .brand .wordmark-text {
     font-size: 1.08rem;
   }
+}
+
+/*
+ * Phone layout: one-row top bar plus a bottom tab bar.
+ *
+ * The three-row sticky header above cost ~130px of an 812px screen on every
+ * page, and its nav row overflowed a 375px width — Pair phone sat off the
+ * right edge. The main destinations now live in MobileTabBar, in thumb
+ * reach; the rest is in the More menu. Search shows only on the search page,
+ * which is where the Search tab goes.
+ */
+.appbar-more,
+.appbar-list,
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .appbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 8px 12px;
+  }
+  .appbar nav,
+  .appbar > .who,
+  .appbar > button.secondary {
+    display: none;
+  }
+  .appbar .searchbox {
+    display: none;
+    order: 10;
+    width: 100%;
+  }
+  .appbar.is-searching .searchbox {
+    display: block;
+  }
+  .appbar-list {
+    display: grid;
+    place-items: center;
+    order: 3;
+    margin-left: auto;
+    padding: 6px;
+    border-radius: 8px;
+    color: var(--muted);
+  }
+  .appbar-list.is-active {
+    color: var(--accent);
+  }
+  .appbar .bell-wrap {
+    order: 4;
+  }
+
+  .appbar-more {
+    display: block;
+    position: relative;
+    order: 5;
+  }
+  .appbar-more summary {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .appbar-more summary::-webkit-details-marker {
+    display: none;
+  }
+  .appbar-more[open] summary {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .appbar-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 240px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    z-index: 60;
+  }
+  /* .appbar-scoped to outrank ".appbar button.secondary" above, which would
+     otherwise push Sign out to the right edge of the menu. */
+  .appbar .appbar-more-menu a,
+  .appbar .appbar-more-menu button.secondary {
+    order: 0;
+    margin: 0;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    color: var(--text);
+    text-align: left;
+    background: none;
+    border: 0;
+    width: 100%;
+  }
+  .appbar .appbar-more-menu button.secondary {
+    color: #e8695a;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 8px 8px;
+    margin-top: 4px;
+  }
+  .appbar .appbar-more-menu a:active,
+  .appbar .appbar-more-menu button.secondary:active {
+    background: var(--surface-2);
+  }
+  .appbar-more-who {
+    padding: 8px 12px 10px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+
+  /* App version / update line (AppVersionItem). */
+  .appbar-more-app {
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .appbar .appbar-more-app button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text);
+    font-size: 0.95rem;
+    text-align: left;
+  }
+  .appbar .appbar-more-app button span {
+    font-size: 0.8rem;
+    color: var(--accent);
+  }
+  .appbar .appbar-more-app button:disabled span {
+    color: var(--muted);
+  }
+  .appbar .appbar-more-app .appbar-more-update {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .appbar .appbar-more-app .appbar-more-update:disabled {
+    opacity: 0.7;
+  }
+  .appbar-more-note {
+    margin: 4px 12px 6px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  /* Update waiting: a dot on the ⋯ button itself. */
+  html[data-app-update] .appbar-more summary {
+    position: relative;
+  }
+  html[data-app-update] .appbar-more summary::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+
+  .tabbar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(11, 13, 17, 0.94);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(38, 44, 55, 0.7);
+  }
+  .tabbar .tab {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 0 3px;
+    min-height: 48px;
+    font-size: 0.68rem;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar .tab.is-active {
+    color: var(--accent);
+  }
+  body:has(.tabbar) {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+html[data-tv="true"] .tabbar,
+html[data-tv="true"] .appbar-more {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- *
+ * Browse: genre / director / actor / decade, sidebar + grid
+ * ---------------------------------------------------------------- */
+
+.browse-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.browse-sidebar {
+  flex: 0 0 240px;
+  padding: 20px 12px 40px 20px;
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+.dim-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  margin-bottom: 14px;
+}
+
+.dim-tab {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 7px 4px;
+  border-radius: 7px;
+  text-decoration: none;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.dim-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dim-tab.active {
+  color: #fff;
+  background: var(--accent);
+}
+
+.sidebar-search {
+  margin-bottom: 10px;
+}
+
+.sidebar-search input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.value-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.value-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  color: #cdd4e0;
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.value-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.value-row.active {
+  background: rgba(91, 141, 239, 0.14);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.value-row.all-option {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.value-row .vname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value-row .vcount {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.value-row .avatar {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--muted);
+  overflow: hidden;
+}
+
+.value-row .avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.value-empty {
+  color: var(--muted);
+  font-size: 0.82rem;
+  padding: 8px 6px;
+}
+
+.browse-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.browse-topbar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 20px 20px 6px;
+}
+
+.browse-topbar h1 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.browse-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.browse-topbar .spacer {
+  flex: 1;
+}
+
+.sort-group {
+  display: flex;
+  gap: 3px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.sort-btn {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 7px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sort-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sort-btn.active {
+  color: #fff;
+  background: var(--accent);
+}
+
+.browse-main .person-head {
+  padding: 10px 20px 6px;
+}
+
+.person-text h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+@media (max-width: 860px) {
+  .browse-shell {
+    flex-direction: column;
+  }
+  .browse-sidebar {
+    flex: 1 1 auto;
+    position: static;
+    max-height: none;
+    width: 100%;
+    padding: 16px 20px 0;
+  }
+  .value-list {
+    max-height: 220px;
+    overflow-y: auto;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Community — viewer ratings, comments and replies
+ * ------------------------------------------------------------------ */
+
+.rating.us {
+  border-color: var(--warm-line);
+  background: linear-gradient(180deg, rgba(255, 217, 160, 0.06), transparent);
+}
+.rating.us .rating-value {
+  color: var(--warm);
+}
+.mark-us {
+  background: var(--warm);
+  color: #2a1f0f;
+}
+
+/* Sits among .row sections, which inset their own headings 20px; without
+   this the heading and card ran to the screen edges on a phone. */
+.community-section {
+  padding: 0 20px;
+}
+
+.community-card {
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: var(--panel-edge);
+  border-radius: 14px;
+  padding: 22px 24px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.rate-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.rate-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rate-average {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Takes your own rating back off; only there once you have one. */
+.rate-remove {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  margin-left: -8px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rate-remove:hover {
+  color: var(--accent);
+}
+
+/* --- Stars (Stars.tsx) — static display and, via .star-picker, the interactive input --- */
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  vertical-align: middle;
+}
+.star {
+  position: relative;
+  width: var(--star-size, 16px);
+  height: var(--star-size, 16px);
+  display: inline-block;
+  flex: 0 0 auto;
+}
+.star svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.star-outline path {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.6;
+}
+.star-fill path {
+  fill: var(--warm);
+}
+.star-empty .star-fill {
+  clip-path: inset(0 100% 0 0);
+}
+.star-half .star-fill {
+  clip-path: inset(0 50% 0 0);
+}
+.star-full .star-fill {
+  clip-path: inset(0 0 0 0);
+}
+
+/* The interactive picker: same visual, plus two invisible half-width hit
+   targets per star so a click lands on the near half-star. */
+.star-picker .star {
+  cursor: pointer;
+}
+.star-picker .star-outline path {
+  stroke: var(--muted);
+}
+.star-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.star-hit-left {
+  left: 0;
+}
+.star-hit-right {
+  right: 0;
+}
+
+.composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.composer-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 40px;
+}
+.composer-input::placeholder {
+  color: var(--muted);
+}
+.composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.btn-post {
+  background: var(--warm);
+  color: #2a1f0f;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.btn-post:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.comment-list {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.comment {
+  display: flex;
+  gap: 10px;
+  scroll-margin-top: 90px;
+}
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+.comment-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.comment-author {
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.comment-time {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.comment-text {
+  font-size: 0.88rem;
+  margin: 3px 0 6px;
+  color: #dbe0ea;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comment-text.comment-deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+.comment-actions {
+  display: flex;
+  gap: 14px;
+}
+.comment-actions button {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  cursor: pointer;
+  padding: 0;
+  font-weight: 600;
+}
+.comment-actions button:hover {
+  color: var(--accent);
+}
+
+.reply-list {
+  margin-top: 14px;
+  padding-left: 16px;
+  border-left: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reply .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.62rem;
+}
+.reply .comment-author {
+  font-size: 0.82rem;
+}
+.reply .comment-text {
+  font-size: 0.84rem;
+}
+
+.reply-composer {
+  margin-top: 14px;
+  padding-left: 16px;
+  display: flex;
+  gap: 8px;
+}
+.reply-composer .composer-input {
+  min-height: 34px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+}
+.reply-composer .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.62rem;
+}
+
+/* --- Notification bell, in the AppBar ------------------------------ */
+
+.bell-wrap {
+  position: relative;
+}
+.bell-btn {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 6px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.bell-btn:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.bell-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.bell-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: #14171f;
+  border: 1px solid var(--panel-edge);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  z-index: 60;
+}
+.bell-dropdown-head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: #14171f;
+}
+.notif-empty {
+  padding: 20px 16px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.notif-row {
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--text);
+}
+.notif-row:hover {
+  background: rgba(91, 141, 239, 0.06);
+}
+.notif-row.unread {
+  background: rgba(91, 141, 239, 0.05);
+}
+.notif-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: 0 0 auto;
+  margin-top: 7px;
+}
+.notif-row.read .notif-dot {
+  visibility: hidden;
+}
+.notif-text {
+  flex: 1;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.notif-time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  margin-top: 2px;
+}
+
+@media (max-width: 700px) {
+  .bell-dropdown {
+    position: fixed;
+    top: 60px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * Watch party
+ *
+ * Known gap in this pass: true browser fullscreen still promotes only
+ * .player-stage (Player.tsx's existing behavior, untouched), so chat isn't
+ * visible during it yet — the spec's "including in fullscreen" needs
+ * Player.tsx's fullscreen button to promote a wrapper around both the
+ * player and .party-chat instead, deliberately left for a follow-up pass.
+ * ---------------------------------------------------------------- */
+
+.party-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 20px 16px;
+}
+
+.party-banner-row {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--card-bg, rgba(255, 255, 255, 0.06));
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.party-banner-live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--accent);
+}
+
+.party-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+  flex: 0 0 auto;
+}
+
+.party-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.party-page-chat-only {
+  max-width: 700px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/*
+ * Player and chat share one gutter.
+ *
+ * Previously the grid had gap:0 and no padding, .party-room-side supplied its
+ * own 16px, and .party-room-player had no rule at all — so the video sat flush
+ * against the header while the chat card started 16px lower, and the video's
+ * right edge butted straight into the sidebar. The spacing now belongs to the
+ * grid, so both columns start on the same line.
+ */
+.party-room-grid {
+  --party-chrome: 52px; /* .player-bar's height — the only chrome above this grid */
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  padding: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+@media (min-width: 900px) {
+  .party-room-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+  }
+}
+
+/* Chat moved to a phone or another tab — the player takes the whole width. */
+.party-room-grid.chat-detached {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.party-room-player {
+  position: relative;
+  min-width: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+}
+
+/*
+ * Sticky, and capped to the viewport, so the sidebar's own content can never
+ * push the page taller than the screen and scroll the film out of view — which
+ * is what happened once the guest-links panel and the End button sat below a
+ * 70vh chat box.
+ */
+.party-room-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+@media (min-width: 900px) {
+  .party-room-side {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - var(--party-chrome) - 32px);
+    overflow-y: auto;
+  }
+}
+
+/* `hidden` has to win: display:flex above outranks the attribute's own
+   display:none, so "Done — hide chat here" left the whole panel on screen. */
+.party-room-side[hidden] {
+  display: none;
+}
+
+/* Chat's own header — only rendered when chat is docked beside a player, so
+   it can be sent somewhere else. */
+.party-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.party-chat-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: auto;
+}
+
+.party-chat-head-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.party-chat-move {
+  width: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.party-chat-move:hover {
+  color: var(--text);
+  border-color: var(--warm-line);
+}
+
+.party-chat-qr {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.party-chat-qr img {
+  width: 116px;
+  height: 116px;
+  flex: 0 0 auto;
+  background: #fff;
+  border-radius: 8px;
+  padding: 5px;
+}
+
+.party-chat-qr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.party-chat-qr-side p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.party-chat-qr-side button {
+  align-self: flex-start;
+}
+
+/* Shown in the player column once chat has moved out. */
+.party-chat-away {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.party-chat-away button {
+  width: auto;
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--warm-line);
+  background: transparent;
+  color: var(--warm);
+  font-size: 0.76rem;
+}
+
+.party-chat {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 10px;
+  overflow: hidden;
+  min-height: 280px;
+  flex: 1 1 auto;
+}
+
+.party-page-chat-only .party-chat {
+  margin: 16px;
+  max-height: none;
+  flex: 1;
+}
+
+.party-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  font-size: 0.78rem;
+}
+
+.party-participant {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.party-name-guest {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.party-controller-badge {
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+
+.party-menu-btn {
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.party-menu-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  margin-top: 4px;
+  background: #1a1a1a;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.party-menu-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.party-menu-dropdown button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.party-status {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.party-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Reactions and replies (from WatchParty's chat). */
+.party-message {
+  position: relative;
+}
+
+.party-message-quote {
+  display: block;
+  margin-bottom: 2px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  color: var(--muted);
+  font-size: 0.74rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-message-actions-btn {
+  width: auto;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.party-message:hover .party-message-actions-btn,
+.party-message-actions-btn:focus-visible,
+.party-message-actions-btn[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.party-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.party-message-actions button,
+.party-reaction {
+  width: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.party-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.party-reaction-mine {
+  border-color: var(--accent);
+  background: rgba(91, 141, 239, 0.16);
+}
+
+.party-replying {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.party-replying span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-replying button {
+  width: auto;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* The room's own lines: who paused, who jumped. Quieter than what people say. */
+.party-message-system {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+.party-message-system .party-message-body {
+  color: var(--muted);
+}
+
+.party-empty {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: auto;
+}
+
+.party-message {
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.party-name {
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.party-message-time {
+  margin-left: 6px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+/*
+ * The row is one control, not two: the input takes the space, the button is
+ * only as wide as its label.
+ *
+ * `min-width: 0` and the width override are both load-bearing. globals.css's
+ * own `form button[type="submit"] { width: 100% }` (for stacked login/upload
+ * forms) applies here too, and a 100%-wide flex item squeezed this input down
+ * to a ~20px sliver until it was overridden.
+ */
+.party-composer {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.party-composer input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 0.9rem;
+}
+
+.party-composer button[type="submit"] {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.party-guests {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.party-guests h3 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+
+.party-guests-hint {
+  margin: 0 0 10px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* Same shape, same reason, as .party-composer above. */
+.party-guests-form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.party-guests-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 0.86rem;
+}
+
+.party-guests-form button[type="submit"] {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+
+.party-guests-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.party-guest-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+
+.party-guest-label {
+  font-weight: 600;
+  flex: 1 1 auto;
+}
+
+.party-guest-qr {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.party-start-error {
+  color: #e5484d;
+  font-size: 0.78rem;
+  margin-left: 8px;
+}
+
+.party-end-btn {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--danger);
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.party-end-btn:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.party-end {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.party-end .error {
+  margin: 0;
+}
+
+/* With the chat sent to another tab, End rides in the bar that replaced it:
+   the creator must be able to end the party from here whatever chat is doing. */
+.party-chat-away .party-end {
+  margin-left: 8px;
+}
+
+.party-chat-away .party-end-btn {
+  margin-left: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-size: 0.76rem;
+}
+
+.party-chat-away .party-end-btn:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* ---- Chat as an overlay (TV and phone) -------------------------------
+   No side panel: the film takes the room, and "Chat" beside "‹ Back" opens
+   the conversation over it without stopping it. PartyRoomClient decides the
+   mode (a TV, or narrower than the 900px docked layout). */
+.party-room-grid.chat-overlay-mode {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.party-chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+}
+
+/* "↩ 1:02:13": back to where the film was before a big jump. */
+.party-undo-jump {
+  width: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The room is playing but this browser wants a tap before it plays sound. */
+.party-tap-to-join {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  padding: 14px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.party-tap-to-join svg {
+  width: 22px;
+  height: 22px;
+}
+
+.party-tap-to-join:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* "Next episode", from the credits on and after the end (Player, up-next.ts).
+   Bottom right, above the control bar, and inside the player so it shows in
+   fullscreen. Light on dark like the tap-to-join pill, so it reads over
+   rolling credits and over the black screen after them. */
+.up-next {
+  position: absolute;
+  right: 4%;
+  bottom: 96px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  width: auto;
+  max-width: min(420px, 80%);
+  padding: 12px 18px 12px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.up-next-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.up-next-label {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.up-next-title {
+  overflow: hidden;
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+.up-next svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.up-next:hover {
+  background: #fff;
+}
+
+.up-next:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* "How was it?" over the black screen when a film ends (EndPrompt.tsx).
+   Centred in the player, so it shows in fullscreen too; the stars and the
+   comment box are the film page's own (StarPicker, .composer-input). */
+.end-prompt {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  width: min(560px, 92%);
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: rgba(18, 18, 22, 0.94);
+  color: #fff;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+}
+
+.end-prompt h2 {
+  margin: 0 0 14px;
+  font-size: 1.25rem;
+}
+
+.end-prompt-body {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+}
+
+.end-prompt-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.end-prompt .composer-input {
+  width: 100%;
+}
+
+.end-prompt-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.end-prompt-actions .btn {
+  width: auto;
+}
+
+.end-prompt-hint a {
+  color: var(--accent);
+}
+
+.end-prompt-error {
+  margin: 0;
+  color: #ff8a80;
+  font-size: 0.85rem;
+}
+
+.end-prompt-qr {
+  margin: 0;
+  flex: none;
+  text-align: center;
+}
+
+.end-prompt-qr svg {
+  display: block;
+  width: 150px;
+  height: 150px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.end-prompt-qr figcaption {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+/* "Read more" at the end of a film or an episode (EndReading.tsx): the
+   critics' writing about it, as links, or on a TV as QR codes to scan. */
+.end-reading {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.end-reading h3 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.end-reading-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.end-reading-links li {
+  margin: 0 0 6px;
+}
+
+.end-reading-links a {
+  color: #fff;
+  font-weight: 600;
+}
+
+.end-reading-source {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.end-reading-books {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.end-reading-books blockquote {
+  margin: 0 0 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.end-reading-qrs {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.end-reading-qrs li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 130px;
+}
+
+.end-reading-qr svg {
+  display: block;
+  width: 110px;
+  height: 110px;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.end-reading-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* An episode's, on its own over the black screen; "Next episode" is at the
+   bottom right, so this sits top left. */
+.end-reading-panel {
+  position: absolute;
+  top: 6%;
+  left: 4%;
+  z-index: 20;
+  max-width: min(640px, 70%);
+  padding: 4px 20px 16px;
+  border-radius: 14px;
+  background: rgba(18, 18, 22, 0.9);
+  color: #fff;
+}
+
+/* How far someone's film is from the room's, beside their name. */
+.party-drift {
+  color: var(--warm);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.party-sync-me {
+  width: auto;
+  white-space: nowrap;
+}
+
+/* Start together: who the room is still waiting for, over the top of the film. */
+.party-waiting {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  max-width: calc(100% - 24px);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.party-unread {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* ---- The party panel on a TV or a phone (PartyOverlay) ----------------
+   Tabs (Chat / People / Invite) over the film. Each tab fills the panel and
+   scrolls on its own, so the conversation is never squeezed by guest links
+   or the End button. Phone held upright: a sheet over the lower screen with
+   the film above it. Phone sideways: a full-height column on the right.
+   TV: tv.css. Touch targets are 44px or more; the message box is 16px so
+   iPhones do not zoom in on it. */
+.party-chat-overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 76dvh;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+  background: rgba(10, 12, 17, 0.97);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.party-sheet-handle {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.party-overlay-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.party-overlay-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.party-overlay-tab {
+  width: auto;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.party-overlay-tab.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+.party-overlay-count {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.party-overlay-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.party-overlay-body,
+.party-overlay-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.party-overlay-pane[hidden],
+.party-participants[hidden] {
+  display: none;
+}
+
+.party-overlay-scroll {
+  overflow-y: auto;
+  gap: 16px;
+  padding: 12px;
+}
+
+/* The conversation itself: messages scroll, the box stays at the bottom. */
+.party-chat-overlay-variant {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.party-chat-overlay-variant .party-messages {
+  padding: 12px 14px;
+}
+
+.party-chat-overlay-variant .party-message {
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+/* "⋯" sits at the message's right edge instead of wrapping onto a line
+   of its own under longer messages. */
+.party-chat-overlay-variant .party-message {
+  padding-right: 44px;
+}
+
+.party-chat-overlay-variant .party-message-actions-btn {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  min-width: 36px;
+  min-height: 32px;
+  margin: 0;
+  opacity: 0.8;
+}
+
+.party-chat-overlay-variant .party-message-actions button,
+.party-chat-overlay-variant .party-reaction {
+  min-height: 36px;
+  padding: 2px 12px;
+  font-size: 0.95rem;
+}
+
+.party-chat-overlay-variant .party-composer {
+  padding: 10px 12px;
+}
+
+.party-chat-overlay-variant .party-composer input {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.party-chat-overlay-variant .party-composer button {
+  min-height: 44px;
+}
+
+.party-chat-overlay .party-guests {
+  border: 0;
+  padding: 0;
+}
+
+.party-chat-overlay .party-guests button,
+.party-chat-overlay .party-guests input {
+  min-height: 44px;
+}
+
+/* People: one large row each. */
+.party-people {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.party-person-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.party-person-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-person-you {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.party-person-status {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.party-person-action {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+/* End: last thing in People, set apart, and asked about on screen. */
+.party-overlay-end {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.party-overlay-end > .party-end-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+.party-end-confirm p {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+}
+
+.party-end-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.party-end-confirm-actions button {
+  flex: 1;
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+.party-end-cancel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* TV only: the QR that moves the chat to a phone (tv.css sizes it). */
+.party-tv-qr {
+  display: none;
+}
+
+/* Sideways phone: a full-height column down the right, over the film's edge. */
+@media (orientation: landscape) {
+  .party-chat-overlay {
+    left: auto;
+    top: 0;
+    width: min(420px, 55vw);
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+  }
+
+  .party-sheet-handle {
+    display: none;
+  }
+}
+
+.party-ended-banner {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--danger);
+  background: rgba(239, 91, 107, 0.12);
+  color: var(--danger);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- *
+ * Route-transition loading states
+ *
+ * Added 2026-08-28. Authenticated pages cost roughly a second to render
+ * (the dominant term is a ~1.1 MB / 1159-item library fetch from Jellyfin,
+ * measured at ~355 ms warm and ~1.4 s cold, repeated because the catalogue
+ * cache only holds for 20 s). Until that changes, the App Router had NO
+ * loading.tsx anywhere, so clicking a link did nothing visible at all until
+ * the server finished — which reads as "my click didn't work".
+ *
+ * Reuses the existing `skeleton` keyframes rather than adding another
+ * animation, and follows the same prefers-reduced-motion guard as .spinner
+ * and .player-skeleton above.
+ * ---------------------------------------------------------------- */
+
+.skeleton-block {
+  background: linear-gradient(100deg, #0d1016 30%, #151a22 50%, #0d1016 70%);
+  background-size: 200% 100%;
+  animation: skeleton 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block { animation: none; }
+}
+
+/* Navigation progress bar. Sits above everything, including the sticky
+   AppBar, because it is the one thing that must be visible during a
+   navigation. Only Browse still replaces its page with a skeleton; every
+   other route keeps the current page on screen and shows this instead. */
+.nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 9999;
+  pointer-events: none;
+  background: transparent;
+}
+
+.nav-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #5b8def);
+  /* A soft leading edge reads as motion even while the width is easing. */
+  box-shadow: 0 0 8px var(--accent, #5b8def);
+  transition: width 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress span { transition: none; }
+}
+
+/* Stand-in for the AppBar, which each page renders itself rather than the
+   layout — without this the skeleton has no top bar and the real page
+   visibly jumps down when it arrives. */
+.skeleton-appbar {
+  height: 52px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.browse-skeleton .dim-tabs-skeleton {
+  height: 34px;
+  margin-bottom: 14px;
+}
+
+.browse-skeleton .search-skeleton {
+  height: 32px;
+  margin-bottom: 12px;
+}
+
+.browse-skeleton .value-row-skeleton {
+  height: 26px;
+  margin-bottom: 6px;
+}
+
+.browse-skeleton .topbar-skeleton {
+  height: 28px;
+  width: 220px;
+  margin: 20px 20px 18px;
+}
+
+.browse-skeleton .poster-skeleton {
+  aspect-ratio: 2 / 3;
+  width: 100%;
+}
+
+/* Visually hidden but announced by screen readers. The loading skeletons are
+   aria-hidden decoration, so without a real text node in the live region a
+   screen-reader user gets no signal that a navigation is under way. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------- *
+ * Phone remote (/remote)
+ *
+ * Thumb-first: this page is used one-handed, in the dark, while something is
+ * already playing on a television. Controls sit low and are large; nothing
+ * here assumes a pointer or a second hand.
+ * ---------------------------------------------------------------- */
+
+.remote {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 18px 16px calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.remote-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.remote-head h1 { font-size: 1.3rem; margin: 0; }
+
+.remote-status { font-size: 0.8rem; color: var(--muted); }
+.remote-status.online { color: var(--ok, #5bd18b); }
+
+.remote-screen-select {
+  background: var(--surface, #12151c);
+  color: var(--text, #f2f4f8);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+}
+
+.remote-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(91, 141, 239, 0.12);
+  border: 1px solid rgba(91, 141, 239, 0.3);
+  font-size: 0.86rem;
+}
+
+.remote-hint { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+
+/* ---- pairing ---- */
+.remote-pair h2 { font-size: 1rem; margin: 0 0 8px; }
+.remote-pair form { display: flex; gap: 8px; margin-top: 12px; }
+
+.remote-code-input {
+  flex: 1;
+  font-size: 1.4rem;
+  letter-spacing: 0.28em;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+}
+
+.remote-primary {
+  background: var(--accent, #5b8def);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+/* ---- now playing ---- */
+.remote-now { display: flex; gap: 14px; align-items: center; }
+
+.remote-art { flex: 0 0 84px; }
+.remote-art img,
+.remote-art-empty {
+  width: 84px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.remote-meta { min-width: 0; flex: 1; }
+.remote-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.98rem;
+  /* Titles are long and the phone is narrow; two lines then clip. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.remote-sub { margin: 4px 0 0; color: var(--muted); font-size: 0.82rem; }
+
+.remote-bar {
+  margin-top: 10px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.remote-bar span { display: block; height: 100%; background: var(--accent, #5b8def); }
+.remote-times { margin: 6px 0 0; font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---- transport ---- */
+.remote-transport {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.remote-transport button {
+  /* 56px min: comfortably above the ~44px touch-target floor, because these
+     get pressed without looking. */
+  min-height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface, #12151c);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.remote-transport .remote-playpause {
+  background: var(--accent, #5b8def);
+  border-color: transparent;
+  color: #fff;
+  font-size: 1.15rem;
+}
+
+.remote-transport button:active { transform: scale(0.97); }
+
+.remote-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.remote-nav button {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+/* ---- search ---- */
+.remote-search input {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  font-size: 1rem; /* 16px minimum, or iOS zooms the page on focus. */
+}
+
+.remote-hits { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.remote-hits button {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--surface, #12151c);
+  color: var(--text);
+}
+.remote-hits button:active { border-color: var(--accent, #5b8def); }
+.remote-hits img,
+.remote-hit-blank {
+  width: 40px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 5px;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.05);
+}
+.remote-hit-text { min-width: 0; }
+.remote-hit-name { display: block; font-size: 0.9rem; font-weight: 600; }
+.remote-hit-reason { display: block; font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+/* ---- install nudge ---- */
+.install-nudge {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2, #1a1f28);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.install-copy { display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+.install-copy span { color: var(--muted); }
+.install-actions { display: flex; gap: 8px; flex: 0 0 auto; align-items: center; }
+.install-dismiss {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  padding: 8px;
+}
+
+/* ---- pairing code, shown on the television ---- */
+.screen-code {
+  margin: 18px 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.3);
+  max-width: 520px;
+}
+.screen-code h2 { margin: 0 0 6px; font-size: 1rem; }
+.screen-code p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.screen-code .code {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 2.4rem;
+  letter-spacing: 0.3em;
+  font-weight: 700;
+}
+html[data-tv="true"] .screen-code .code { font-size: 3.4rem; }
+
+/* Remote/screen entry points. Slightly de-emphasised in the nav: they are
+   utilities, not content destinations, and shouldn't compete with Browse. */
+.appbar nav .nav-remote { color: var(--muted); }
+.appbar nav .nav-remote:hover { color: var(--text); }
+
+.auth-remote-links {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.auth-remote-links a { color: var(--muted); text-decoration: underline; }
+.auth-remote-links a:hover { color: var(--text); }
+
+/* Shown when a screen is listed but has no live command stream — the state
+   that previously rendered as "connected" and then rejected every command. */
+.remote-offline {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 204, 51, 0.1);
+  border: 1px solid rgba(255, 204, 51, 0.32);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.remote-offline strong { display: block; margin-bottom: 2px; }
+
+/* Screen picker on /remote — used instead of a bare dropdown so each screen
+   shows what it is and what it's doing, rather than three identical rows. */
+.remote-screen-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.remote-screen-list button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  min-height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface, #12151c);
+  color: var(--text);
+}
+.remote-screen-list button:active { border-color: var(--accent, #5b8def); }
+.remote-screen-name { font-weight: 600; font-size: 0.95rem; }
+.remote-screen-where { font-size: 0.78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.remote-link-btn {
+  margin-top: 12px;
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+}
+
+.remote-stale-note { margin-top: 14px; opacity: 0.8; }
+
+/* Watch party: ended room and degraded (no realtime) states. */
+.party-page-ended {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+  padding: 24px;
+}
+.party-ended-card {
+  max-width: 460px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px 26px;
+  background: var(--surface, #12151c);
+}
+.party-ended-card h1 { font-size: 1.25rem; margin: 0 0 10px; }
+.party-ended-card p { color: var(--muted); margin: 0 0 6px; }
+.party-ended-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+
+.party-degraded-banner {
+  grid-column: 1 / -1;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(255, 204, 51, 0.1);
+  border: 1px solid rgba(255, 204, 51, 0.32);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.party-degraded-banner strong { display: block; margin-bottom: 2px; }
+
+/* --- Offline downloads ---------------------------------------------- */
+/* The downloads screen is the one page that renders with no network at all
+   (the service worker precaches it), so everything here is plain CSS with no
+   dependency on anything fetched at runtime. */
+/* Its own gutters: the "wrap" class this page also carries is defined nowhere,
+   so without these the text ran flush to the screen edge. */
+.dl-page { max-width: 760px; margin: 0 auto; padding: 18px 16px 24px; }
+.dl-heading { font-family: var(--font-serif, ui-serif, Georgia, serif); font-weight: 600; font-size: 1.7rem; margin: 0 0 6px; }
+
+.dl-list { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dl-row {
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  padding: 13px 15px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface);
+}
+.dl-meta { flex: 1 1 240px; min-width: 0; }
+.dl-title { font-weight: 600; font-size: 15px; }
+.dl-year { color: var(--muted); font-weight: 400; }
+.dl-sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.dl-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.dl-actions .btn { width: auto; font-size: 13px; padding: 6px 13px; }
+
+/* A downloaded title: poster down the left, title and actions stacked beside
+   it, so the actions never wrap back under the poster on a phone. */
+.dl-row.has-poster {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 14px; row-gap: 10px; align-items: center;
+}
+.dl-poster {
+  grid-row: span 2; width: 56px; aspect-ratio: 2 / 3; object-fit: cover;
+  border-radius: 6px; background: var(--surface-2);
+}
+.dl-confirm { align-items: center; flex-wrap: wrap; }
+/* Its own line, so the two buttons sit together beneath it instead of Delete
+   wrapping alone onto a second row. */
+.dl-confirm span { flex: 1 1 100%; color: var(--muted); font-size: 13px; }
+
+/* Playing a download takes the whole screen: it was a small inline player
+   over a mostly empty page. The player's own fullscreen still works on top. */
+.dl-player {
+  position: fixed; inset: 0; z-index: 70; background: #000;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.dl-player .dl-player-back {
+  position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; z-index: 2;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.dl-bar { height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.dl-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }
+
+.dl-player { display: flex; flex-direction: column; gap: 12px; }
+.dl-player .btn { align-self: flex-start; width: auto; }
+
+/* Server-side preparation: slower and less certain than the device download,
+   so it reads as a different, quieter bar. */
+.dl-bar.is-server i { background: var(--muted); }
+
+/* Sits next to the Keep offline button on the item page. */
+.offline-note { color: var(--muted); font-size: 12.5px; align-self: center; }
+.offline-note.is-error { color: #e8695a; }
+
+/* The button doubles as its own progress meter while something is moving. */
+.offline-btn { position: relative; overflow: hidden; }
+.offline-btn > span { position: relative; z-index: 1; }
+.offline-btn .offline-meter {
+  position: absolute; left: 0; bottom: 0; height: 3px;
+  background: var(--accent); transition: width 0.4s;
+}
+.offline-btn.is-ready { color: var(--text); border-color: var(--accent-line, var(--border)); }
+.offline-btn.is-busy { cursor: default; font-variant-numeric: tabular-nums; }
+
+
+/* --- Choose something for me -------------------------------------------
+   Top to bottom in the order a person decides: what kind, how long, the pick
+   (what, why, what it is about), then what to do. Options are filled and
+   ticked when chosen, not just outlined; controls are at least 40-44px. */
+
+.pick-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 60;
+}
+
+.pick-sheet {
+  background: var(--surface);
+  border: 1px solid var(--panel-edge);
+  border-radius: 14px;
+  padding: 20px 22px 14px;
+  width: min(640px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.pick-sheet:focus { outline: none; }
+
+.pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pick-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.pick-close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pick-filters {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pick-filter-label {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.pick-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pick-option {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.pick-option:hover { border-color: var(--muted); }
+
+/* Chosen: filled and ticked, so it does not rest on colour alone. */
+.pick-option[aria-checked="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.pick-option[aria-checked="true"]::before {
+  content: "\2713  ";
+}
+
+.pick-option:focus-visible,
+.pick-close:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pick-card {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+  margin-bottom: 14px;
+}
+
+.pick-card-body {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  min-height: 210px;
+}
+
+.pick-card-message {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.pick-poster {
+  width: 140px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: 0 0 auto;
+  background: var(--surface-2);
+}
+
+.pick-poster-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.pick-meta { min-width: 0; }
+
+.pick-title {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.pick-facts {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.pick-why {
+  margin: 10px 0 0;
+  font-size: 0.95rem;
+}
+
+.pick-why-label {
+  color: var(--warm);
+  font-weight: 600;
+}
+
+/* The page's own summary, kept to a few lines so the buttons stay in view. */
+.pick-overview {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pick-status {
+  color: var(--muted);
+  margin: 0;
+  align-self: center;
+}
+
+.pick-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pick-actions .btn { min-height: 44px; }
+
+.pick-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.pick-hint {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.linkish {
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+@media (max-width: 520px) {
+  .pick-card-body { flex-direction: column; min-height: 0; }
+  .pick-poster { width: 120px; }
+  .pick-actions .btn { flex: 1 1 auto; text-align: center; }
+}
+
+.pick-entry {
+  padding: 0 20px 22px;
+}
+
+/* --- Screening room ------------------------------------------------------
+   Deliberately narrow: no AppBar, no nav, nothing that reads as a way further
+   into the library. One film, one room. */
+
+.screening {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px 20px;
+  background: var(--bg);
+}
+
+.screening-card {
+  display: flex;
+  gap: 26px;
+  max-width: 720px;
+  width: 100%;
+  align-items: flex-start;
+}
+
+.screening-poster {
+  width: 200px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  flex: 0 0 auto;
+  background: var(--surface-2);
+}
+
+.screening-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.screening-eyebrow {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.screening-body h1 {
+  margin: 0 0 6px;
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+
+.screening-sub {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.screening-note {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--border);
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.screening-clock {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.screening-clock.ending {
+  color: #e0a03a;
+}
+
+.screening-fineprint {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 620px) {
+  .screening-card { flex-direction: column; }
+  .screening-poster { width: 148px; }
+}
+
+/* ---------------------------------------------------------------- *
+ * TMDB additions to the hero
+ *
+ * Three elements, each optional, because coverage is partial and measured:
+ * a title logo (67% of the library), a tagline (57%), and the original title
+ * where it differs from the English one. Every one of them renders nothing
+ * when TMDB has nothing, so the hero is unchanged for the rest.
+ * ---------------------------------------------------------------- */
+
+/* Stands in for the h1, which stays in the document as .sr-only so the page
+   keeps a heading. Capped on both axes: TMDB logos vary wildly in aspect and
+   an unconstrained one can be twice the height of the title it replaces. */
+.hero-logo {
+  display: block;
+  max-width: min(300px, 72%);
+  max-height: 88px;
+  margin: 0 0 10px;
+  object-fit: contain;
+}
+
+/* Serif and amber, matching the accolade cell rather than the body text: a
+   tagline is marketing copy, not a fact about the film, and should not read
+   with the same authority as the synopsis under it. */
+.tagline {
+  margin: 0 0 10px;
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  font-style: italic;
+  color: #e3c99e;
+}
+
+/* Sits in the meta line beside year and runtime, so a film is findable by the
+   name it was released under. */
+.orig-title {
+  font-style: italic;
+}
+
+/* ---------------------------------------------------------------- *
+ * Special features
+ *
+ * This row shipped with NO CSS at all — every sf-* class was unstyled, so it
+ * rendered as a bulleted <ul> of unsized 220px images. Nothing to do with
+ * TMDB; it has been like this since the row was written.
+ * ---------------------------------------------------------------- */
+
+.sf-section {
+  margin: 0 0 30px;
+  padding: 0 20px;
+  max-width: 900px;
+  /* Clear of the sticky app bar when SpecialFeaturesJump scrolls here. */
+  scroll-margin-top: 90px;
+}
+
+/* Focused by SpecialFeaturesJump so Tab carries on from here; it is not a
+   control, so no ring. */
+.sf-section:focus {
+  outline: none;
+}
+
+/* "Includes 3 special features" in the hero's meta line: amber like the
+   section's own "why is this here" labels, underlined so it reads as a link
+   among the plain facts beside it. */
+.sf-jump {
+  color: var(--warm);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.sf-jump:hover {
+  color: var(--text);
+}
+
+.sf-heading {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.sf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(304px, 1fr));
+  gap: 10px;
+}
+
+.sf-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.sf-card:hover {
+  border-color: var(--accent);
+}
+
+.sf-link {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.sf-art {
+  width: 72px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  display: block;
+  background: var(--surface-2);
+}
+
+.sf-art-empty {
+  align-self: stretch;
+  min-height: 104px;
+}
+
+.sf-body {
+  padding: 10px 12px 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sf-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sf-meta {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* Amber, because "why is this here" is a curator-set mapping rather than
+   metadata — the same light every other curator-authored surface uses. */
+.sf-why {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 0.68rem;
+  color: var(--warm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 700px) {
+  .sf-section {
+    padding: 0 14px;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * Season headers on a show page
+ *
+ * TMDB knows a season's own poster, blurb and true episode count. The count
+ * is the useful part: "9 of 22 episodes here" answers the question a gap in
+ * the numbering raises, which episodeGaps() could only half-answer before.
+ * ---------------------------------------------------------------- */
+
+.season-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 0 20px;
+  margin: 22px 0 -2px;
+  max-width: 900px;
+}
+
+.season-poster {
+  width: 64px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  display: block;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.season-head-body {
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.season-meta {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.season-overview {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: #cdd4e0;
+  /* Three lines: enough to tell one season from another, not so much that the
+     episodes themselves are pushed off the screen. */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* A count beside a section heading, e.g. how many films someone shot. */
+.row-count {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 700px) {
+  .season-head {
+    padding: 0 14px;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * Person pages and missing films
+ * ---------------------------------------------------------------- */
+
+/* Born, died and where, from TMDB, in one quiet line under the name. */
+.person-facts {
+  margin: 2px 0 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* A director's films that are not in the library. Dimmed rather than hidden,
+   and never links: every other poster on the site plays something, and these
+   must not look as though they do. */
+.poster--missing .poster-art {
+  opacity: 0.45;
+  filter: grayscale(0.5);
+}
+
+.poster--missing .poster-title,
+.poster--missing .poster-sub {
+  opacity: 0.75;
+}
+
+/* ---------------------------------------------------------------- *
+ * Phone polish, from driving the app on a real phone (2026-09-25).
+ * ---------------------------------------------------------------- */
+
+/* The type-ahead shares the frosted panel treatment, whose gradient is
+   translucent: over the search page the heading and empty-state text read
+   straight through the results. A solid ground under the same gradient. */
+.suggest {
+  background-color: var(--surface);
+}
+
+/* Favourite/rewatch on every poster covered the artwork on a touchscreen,
+   where there is no hover to hide them behind. Touch devices show only the
+   ones that are on (state, not controls); adding happens on the film page,
+   which has both buttons at full size. */
+@media (hover: none) {
+  .list-overlay {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .list-overlay.has-active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  /* 158px posters fit ~2.3 across a phone, so one shelf filled the screen.
+     ~112px fits ~3.3 — enough to see a shelf at a glance, with the next
+     poster peeking in to say it scrolls. */
+  .row-scroll > .poster:not(.poster--still) {
+    width: 112px;
+  }
+  .grid:not(.grid--still) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 9px;
+    padding: 0 14px 32px;
+  }
+  .poster-title {
+    font-size: 0.78rem;
+  }
+  .poster-sub {
+    font-size: 0.7rem;
+  }
+
+  /* Seven actions on the film page wrapped into three uneven rows. Play takes
+     the full remaining width next to the heart/rewatch pair; everything else
+     is a quieter, smaller second tier. */
+  .btn-row > .btn:not(.ghost) {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+  .btn-row > .btn.ghost,
+  .btn-row > .offline-btn,
+  .btn-row > button.ghost {
+    font-size: 0.82rem;
+    padding: 8px 12px;
+  }
+
+  /* Was on the 20px desktop gutter while the hero above it is on 14px. */
+  .pick-entry {
+    padding: 0 14px 18px;
+  }
+
+  /* Browse: the sidebar folds behind one summary line (see browse/page.tsx). */
+  .bf-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 14px 4px;
+    padding: 11px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    font-size: 0.9rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .bf-summary b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .bf-open {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .bf-open::after {
+    content: " \25BE";
+  }
+  .bf-toggle:checked + .bf-summary .bf-open::after {
+    content: " \25B4";
+  }
+  .browse-sidebar {
+    display: none;
+  }
+  .bf-toggle:checked ~ .browse-sidebar {
+    display: block;
+    padding-top: 8px;
+  }
+}
+
+.bf-toggle {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  /* Inputs are full width by default; left at that, this invisible one made
+     Browse 4px wider than a phone, and Chrome shrank the whole page to fit. */
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.bf-summary {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .bf-summary {
+    display: flex;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * "Get the app" (GetAppPrompt, /app page). Android browsers only.
+ * ---------------------------------------------------------------- */
+.get-app-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 16px 0;
+  padding: 12px 8px 12px 14px;
+  background: var(--panel);
+  border: 1px solid rgba(91, 141, 239, 0.35);
+  border-radius: 12px;
+}
+.get-app-banner > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.get-app-banner strong {
+  font-size: 0.95rem;
+}
+.get-app-banner span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.get-app-banner > .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.get-app-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.app-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 28px 20px 40px;
+}
+.app-page h1 {
+  margin: 0 0 6px;
+  font-size: 1.7rem;
+}
+.app-page .page-sub {
+  margin: 0 0 22px;
+  padding: 0;
+}
+.app-download {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.app-download small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.app-steps {
+  margin: 24px 0 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  line-height: 1.5;
+}
+.app-steps li::marker {
+  color: var(--muted);
+}
+.app-tv-title {
+  margin: 34px 0 0;
+  font-size: 1.05rem;
+}
+.app-tv-title + .app-note {
+  margin-top: 10px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* RevealGrid's marker for "more tiles below": no size of its own, so the
+   page ends where the last row does. */
+.reveal-sentinel {
+  height: 1px;
+}
+
+.app-note {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+html[data-in-app] .app-get {
+  display: none;
+}
+
+/* Cuts of one film (film page). */
+.version-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.version-picker > span:first-child {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.version-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.version-chip.is-current {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+/* Player keyboard feedback and the "?" list (Player.tsx, lib/player-keys.ts). */
+.player-osd {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.player-help {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.player-help-card {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(18, 21, 28, 0.96);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.player-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.player-help-head button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.player-help dl {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.player-help dl > div {
+  display: grid;
+  grid-template-columns: 9.5em 1fr;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.player-help dt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+.player-help dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Film page ratings on a phone: two even columns. As wrapping flex items each
+   card took its own content width, leaving a ragged right edge. */
+@media (max-width: 700px) {
+  .ratings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rating {
+    min-width: 0;
+  }
+  .rating.accolade {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * Film page actions (item/[id]/page.tsx): Play tier, then tiles.
+ * Wider screens: both tiers flow into the one .btn-row as before.
+ * ---------------------------------------------------------------- */
+.hero-primary,
+.hero-tiles {
+  display: contents;
+}
+.icon-btn-label {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .hero-actions {
+    display: block;
+  }
+  /* Play alone is full width; with a resume point, Resume and Start over
+     split the row evenly. */
+  .hero-primary {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .hero-primary > .btn {
+    justify-content: center;
+    padding: 13px 12px;
+    font-size: 1rem;
+  }
+  /* Every other action as an equal tile, icon over label, however many
+     there are (4 in a browser, 5 in the app, 6 with Langlois mode). */
+  .hero-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .hero-tiles > .list-inline {
+    display: contents;
+  }
+  .hero-tiles > .btn,
+  .hero-tiles > .offline-btn,
+  .hero-tiles button.icon-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    /* Top, not centre: a two-line label ("Watch party") would otherwise lift
+       its icon above the rest of the row. */
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 12px 4px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text);
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .hero-tiles button.icon-btn:hover {
+    transform: none;
+  }
+  /* ".list-inline + .btn" (the desk layout's gap after the heart/rewatch
+     pair) still matches in the DOM and pushed the third tile 4px over. */
+  .hero-tiles > *,
+  .hero-tiles > .list-inline + * {
+    margin: 0;
+  }
+  .hero-tiles svg {
+    width: 20px !important;
+    height: 20px !important;
+    margin: 0 !important;
+    flex: 0 0 auto;
+  }
+  .hero-tiles .icon-btn-label {
+    display: block;
+  }
+  /* On-state keeps its colour, on the icon and the label alike. */
+  .hero-tiles button.icon-btn.on {
+    color: #ff5c7a;
+    border-color: rgba(255, 92, 122, 0.45);
+  }
+  .hero-tiles button.icon-btn:last-child.on {
+    color: var(--accent);
+    border-color: rgba(91, 141, 239, 0.45);
+  }
+  /* Progress text and errors get a full-width line under the tiles. */
+  .hero-tiles > .offline-note,
+  .hero-tiles > .party-start-error {
+    flex-basis: 100%;
+    order: 99;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * Picks
+ *
+ * A pick is a titled list of films and shows. As a row (Home, the Picks
+ * page) each title is a poster with a few lines of its writeup beneath; a
+ * ranked pick puts the number under the poster, overlapping its bottom
+ * edge. The tile under the pointer or the focus widens, pushing its
+ * neighbours aside, and shows more of the text.
+ *
+ * "pk-" because "pick-" is already Choose for me's prefix.
+ * ---------------------------------------------------------------- */
+
+.pk-rows {
+  padding-top: 8px;
+}
+
+.pk-row {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 30px;
+  --pk-w: 158px;
+  --pk-gap: 14px;
+  /* What sits under the poster in a closed tile: the part of the number that
+     hangs below it, one line of title, three of writeup. */
+  --pk-below: calc(var(--pk-w) * 0.21 + 5.4rem);
+  /* How far an open tile grows downwards. See .pk-rail. */
+  --pk-room: 14rem;
+}
+
+/* No number, so the posters stand further apart and the text has room. */
+.pk-row:not(.is-ranked):not(.is-labelled) {
+  --pk-gap: 28px;
+  --pk-below: 5.6rem;
+}
+
+/* An open tile overlaps the row beneath it. Two pick rows in a row would
+   otherwise paint the lower one's heading over the upper one's open tile. */
+.pk-row:hover,
+.pk-row:focus-within {
+  z-index: 3;
+}
+
+.pk-head {
+  padding: 0 20px;
+  margin: 0 0 8px;
+}
+
+.pk-head h2 {
+  margin: 0;
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 1.32rem;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.pk-head h2 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--warm-line);
+  text-underline-offset: 4px;
+}
+
+.pk-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  max-width: 62ch;
+}
+
+.pk-source {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.pk-source a {
+  color: var(--accent);
+}
+
+.pk-for-you {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 1px 10px;
+  border: 1px solid var(--warm-line);
+  border-radius: 999px;
+  color: var(--warm);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pk-rail {
+  gap: var(--pk-gap);
+  align-items: flex-start;
+  /* A tile changes width under the pointer; snapping would yank the row. */
+  scroll-snap-type: none;
+  padding-top: 10px;
+}
+
+.pk-tile {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--pk-w);
+  color: inherit;
+  transition: width 0.18s ease;
+  /* Press-and-hold is ours on a phone (PickRail); keep the browser's own
+     long-press menu and text selection out of it. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pk-card {
+  display: block;
+  border-radius: 12px;
+}
+
+.pk-art {
+  display: block;
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: border-color 0.18s ease;
+}
+
+.pk-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pk-art .fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* The number: outlined in the brand's warm light, hollow until the tile
+   opens. It starts inside the poster and hangs below it. */
+.pk-num {
+  display: block;
+  position: relative;
+  margin: -0.44em 0 0 -0.03em;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 800;
+  font-size: calc(var(--pk-w) * 0.56);
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--bg);
+  -webkit-text-stroke: 2.5px var(--warm);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+/* A word in the number's place: a director's surname, a year. The same
+   outlined warm type, but every word in a pick at ONE size — the size at
+   which the longest of them fits the tile (--pk-fit is its character count,
+   set on the row). Sized per word, "Bava" would shout and "Rossellini"
+   whisper. Never larger than the numbers. */
+.pk-word {
+  display: block;
+  position: relative;
+  margin: -0.52em 0 0 -0.03em;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 800;
+  font-size: min(calc(var(--pk-w) * 0.56), calc(var(--pk-w) * 1.9 / var(--pk-fit, 10)));
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  color: var(--bg);
+  /* Thinner than the numbers' outline: at this size theirs would fill the
+     letters in. */
+  -webkit-text-stroke: 1.25px var(--warm);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+.pk-row.is-labelled {
+  /* The part of a word that hangs below the poster. */
+  --pk-hang: calc(var(--pk-w) * 0.72 / var(--pk-fit, 10));
+  --pk-below: calc(var(--pk-hang) + 5.5rem);
+}
+
+/* A title with no word typed keeps its name on the same line as the others'. */
+.pk-row.is-labelled .pk-art + .pk-name {
+  margin-top: calc(8px + var(--pk-hang));
+}
+
+.pk-held-card .pk-word {
+  color: var(--warm);
+}
+
+.pk-list-word {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--warm);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+
+.pk-name {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pk-row:not(.is-ranked):not(.is-labelled) .pk-name {
+  margin-top: 10px;
+}
+
+.pk-year {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.pk-text {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pk-credit {
+  color: var(--warm);
+}
+
+/* An episode: its own frame, uncropped, in a landscape tile. The frame is as
+   tall as the tile is wide and sits on the posters' bottom edge, so the
+   number and the text under it line up with the films beside it. */
+.pk-tile.is-still {
+  width: calc(var(--pk-w) * 1.78);
+}
+
+.pk-tile.is-still .pk-art {
+  aspect-ratio: 16 / 9;
+  margin-top: calc(var(--pk-w) * 0.5);
+}
+
+.pk-held-card.is-still .pk-art,
+.pk-list-art.is-still {
+  aspect-ratio: 16 / 9;
+}
+
+.pk-held-card.is-still .pk-art {
+  margin-top: 0;
+}
+
+/*
+ * The open tile. Wider, so the poster is larger; the number fills in; the
+ * writeup runs to nine lines.
+ *
+ * It must not change the height of the row, or every row below would jump as
+ * the pointer crossed this one. So on devices that can open a tile, each tile
+ * keeps the height of a closed one and lets its contents run past it, and the
+ * rail carries --pk-room of bottom padding to be seen in, taken back with a
+ * negative margin so the page lays out as if it were not there. The rail
+ * itself ignores the pointer, so the row underneath that padding still
+ * answers to it; the tiles take it back.
+ */
+@media (hover: hover) {
+  .pk-rail {
+    padding-bottom: var(--pk-room);
+    margin-bottom: calc(-1 * var(--pk-room));
+    overflow-y: hidden;
+    pointer-events: none;
+  }
+  .pk-tile {
+    height: calc(var(--pk-w) * 1.5 + var(--pk-below));
+    pointer-events: auto;
+  }
+  .pk-tile:hover,
+  .pk-tile:focus-visible {
+    width: calc(var(--pk-w) * 1.3);
+    outline: none;
+  }
+  .pk-tile.is-still:hover,
+  .pk-tile.is-still:focus-visible {
+    width: calc(var(--pk-w) * 1.78 * 1.2);
+  }
+  .pk-tile:hover .pk-card,
+  .pk-tile:focus-visible .pk-card {
+    background: var(--surface);
+    box-shadow:
+      0 0 0 8px var(--surface),
+      0 0 0 9px var(--warm-line),
+      0 28px 50px -8px rgba(0, 0, 0, 0.85);
+  }
+  .pk-tile:hover .pk-art,
+  .pk-tile:focus-visible .pk-art {
+    border-color: var(--warm);
+  }
+  .pk-tile:hover .pk-num,
+  .pk-tile:focus-visible .pk-num,
+  .pk-tile:hover .pk-word,
+  .pk-tile:focus-visible .pk-word {
+    color: var(--warm);
+  }
+  .pk-tile:hover .pk-name,
+  .pk-tile:focus-visible .pk-name {
+    white-space: normal;
+  }
+  .pk-tile:hover .pk-text,
+  .pk-tile:focus-visible .pk-text {
+    -webkit-line-clamp: 9;
+    line-clamp: 9;
+    color: #dbe0ea;
+  }
+}
+
+/* Arrows to move along a pick that runs off the screen, for a mouse. They sit
+   level with the middle of the posters and show while the pointer is on the
+   row; PickRail only renders the one whose end has more to show. */
+.pk-rail-wrap {
+  position: relative;
+}
+
+.pk-arrow {
+  display: none;
+}
+
+@media (hover: hover) {
+  .pk-arrow {
+    position: absolute;
+    z-index: 4;
+    top: calc(10px + var(--pk-w) * 0.75 - 23px);
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    padding: 0 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: rgba(18, 21, 28, 0.94);
+    box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.8);
+    color: var(--text);
+    font-size: 1.9rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+  }
+  .pk-row:hover .pk-arrow {
+    opacity: 1;
+  }
+  .pk-arrow:hover {
+    border-color: var(--warm);
+    color: var(--warm);
+  }
+  .pk-arrow-left {
+    left: 8px;
+  }
+  .pk-arrow-right {
+    right: 8px;
+  }
+}
+
+/* The same arrows on every Row (RowRail), level with the middle of its cards. */
+.row-rail {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .row-arrow {
+    top: calc(50% - 23px);
+  }
+  .row:hover .row-arrow {
+    opacity: 1;
+  }
+}
+
+/* A phone has no hover: pressing and holding a tile lifts it into this card. */
+.pk-held {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 4, 6, 0.82);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.pk-held-card {
+  --pk-w: min(220px, 64vw);
+  display: block;
+  width: calc(var(--pk-w) + 30px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 15px 15px 16px;
+  border: 1px solid var(--warm-line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 30px 60px -20px #000;
+  color: inherit;
+}
+
+.pk-held-card .pk-art {
+  border-color: var(--warm);
+}
+
+.pk-held-card .pk-num {
+  color: var(--warm);
+}
+
+.pk-held-card .pk-name {
+  white-space: normal;
+  font-size: 0.95rem;
+}
+
+.pk-held-card .pk-text {
+  -webkit-line-clamp: 10;
+  line-clamp: 10;
+  color: #dbe0ea;
+  font-size: 0.84rem;
+}
+
+.pk-held-open {
+  display: block;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+/* --- A title's own page: the picks it is in ----------------------- */
+
+.pk-panels {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.pk-panel {
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: var(--panel-edge);
+  border-left: 3px solid var(--warm);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+.pk-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.pk-panel-num {
+  font-weight: 800;
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--bg);
+  -webkit-text-stroke: 1.5px var(--warm);
+  paint-order: stroke fill;
+}
+
+.pk-panel-kind {
+  display: block;
+  color: var(--warm);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pk-panel-title {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  font-size: 1.12rem;
+  line-height: 1.25;
+}
+
+.pk-panel-title:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--warm-line);
+  text-underline-offset: 4px;
+}
+
+.pk-panel-more {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 0.86rem;
+}
+
+.writeup p {
+  margin: 0 0 0.75em;
+  max-width: 68ch;
+  color: #dbe0ea;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.writeup p:last-child {
+  margin-bottom: 0;
+}
+
+.writeup p.writeup-source {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.writeup-source a {
+  color: var(--accent);
+}
+
+/* --- A pick's own page -------------------------------------------- */
+
+.pk-back {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.pk-back:hover {
+  color: var(--text);
+}
+
+.pk-page-head .pk-for-you {
+  display: table;
+}
+
+.pk-list {
+  list-style: none;
+  margin: 14px 0 48px;
+  padding: 0 20px;
+  max-width: 940px;
+}
+
+.pk-entry-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pk-list.is-ranked .pk-entry-row {
+  grid-template-columns: 4.4rem 96px minmax(0, 1fr);
+}
+
+/* "100" at the full size ran out of its column and over the poster (a
+   converted list keeps its original ranks, so 100 is common). */
+.pk-list-num.is-wide {
+  font-size: 2.1rem;
+  padding-top: 10px;
+}
+
+.pk-list-num {
+  padding-top: 2px;
+  text-align: right;
+  font-weight: 800;
+  font-size: 3.2rem;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--bg);
+  -webkit-text-stroke: 2px var(--warm);
+  paint-order: stroke fill;
+}
+
+.pk-list-art {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.pk-list-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pk-list-art .fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 6px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.pk-list-body h2 {
+  margin: 0 0 8px;
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pk-list-body h2 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .pk-row {
+    --pk-w: 124px;
+    --pk-gap: 12px;
+    margin-bottom: 26px;
+  }
+  .pk-row:not(.is-ranked):not(.is-labelled) {
+    --pk-gap: 20px;
+  }
+  .pk-head {
+    padding: 0 14px;
+  }
+  .pk-head h2 {
+    font-size: 1.14rem;
+  }
+  .pk-num {
+    -webkit-text-stroke-width: 2px;
+  }
+  .pk-list {
+    padding: 0 14px;
+  }
+  .pk-entry-row {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .pk-list.is-ranked .pk-entry-row {
+    grid-template-columns: 2.5rem 68px minmax(0, 1fr);
+  }
+  .pk-list-num {
+    font-size: 1.9rem;
+    -webkit-text-stroke-width: 1.5px;
+  }
+  .pk-list-num.is-wide {
+    font-size: 1.3rem;
+    padding-top: 7px;
+    -webkit-text-stroke-width: 1.2px;
+  }
+  .pk-panel {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-tile,
+  .pk-art {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- *
+ * Mark as watched, and "hide what I've seen"
+ * ---------------------------------------------------------------- */
+
+/* On a poster the heart and rewatch sit top left; this takes the other
+   corner, where the watched tick shows once it is on. */
+.watched-toggle.list-overlay {
+  left: auto;
+  right: 6px;
+}
+
+.hide-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 7px 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hide-seen:hover {
+  color: var(--text);
+}
+
+.hide-seen.on {
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.hide-seen-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.hide-seen.on .hide-seen-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pick-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Beside Post: the thread is connected and updates by itself. */
+.comments-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 12px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.comments-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ecf8e;
+}
+
+.composer-actions {
+  align-items: center;
+}
+
+.composer-hint {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+/* ---------------------------------------------------------------- *
+ * Leaving soon: the title's folder is marked to be deleted
+ * ---------------------------------------------------------------- */
+
+.leaving-badge {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  z-index: 1;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #c8372d;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The running time has that corner on every other poster; here it moves over. */
+.poster-art:has(.leaving-badge) .runtime-badge {
+  right: auto;
+  left: 6px;
+}
+
+/* On the film's own page, beside the words that say when. */
+.leaving-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.leaving-note .leaving-badge {
+  position: static;
+}
+
+/* Leaving soon on a pick's own page: beside the title, not over the art. */
+.pk-list-leaving {
+  position: static;
+  display: inline-block;
+  margin-bottom: 6px;
+}
+
+/* How long a title in Leaving soon has, under its name. */
+.pk-leaving-days {
+  display: block;
+  margin-top: 2px;
+  color: #ff8a80;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+/* The badge and the words beside it on a film's page; the TV sheet has no gap of its own here. */
+.leaving-note .leaving-badge {
+  margin-right: 10px;
+}
+
+/* On a phone the poster's heart and rewatch are hidden (there is no hover to
+   reveal them and they crowd a small poster), which took the mark-as-watched
+   tick in Continue watching with them — the one place it is the quick way to
+   clear a card. Shown there on touch screens. Not on a TV: a remote would
+   have to step through it on every card. */
+@media (hover: none) and (pointer: coarse) {
+  .watched-toggle.list-overlay {
+    opacity: 0.9;
+    pointer-events: auto;
+  }
+}
+
+/* A row heading that opens the whole list (Recently watched -> History). */
+.row h2 .row-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+.row h2 .row-title-link span {
+  color: var(--muted);
+  margin-left: 2px;
+}
+.row h2 .row-title-link:hover,
+.row h2 .row-title-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: var(--warm-line);
+  text-underline-offset: 4px;
+}
+
+/* ✕ on a Continue watching card: under the watched tick, top right. */
+.continue-remove.list-overlay {
+  left: auto;
+  right: 6px;
+  top: 40px;
+}
+/* The one way to take a card out of the row, so on a touchscreen (where the
+   other poster controls hide until switched on) it stays, quietly. */
+@media (hover: none) {
+  .continue-remove.list-overlay {
+    opacity: 0.75;
+    pointer-events: auto;
+  }
+}
+
+/* History: who sees what you watch (friends' rows on Home). */
+.activity-visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.activity-visibility select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px 6px;
+}
+
+/* Home: a friend's Watching now card, with "Watch together?" beneath it. */
+.friends-now-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ask-together {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.ask-together .btn {
+  font-size: 0.8rem;
+  padding: 4px 10px;
+}
+
+/* /together/{id}: a friend's "watch this with me?" */
+.together {
+  max-width: 640px;
+  margin: 48px auto;
+  padding: 0 16px;
+}
+.together h1 {
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.together-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+/* Coming soon: the date on the poster, and the full list on /coming-soon. */
+.coming-when {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(6, 7, 10, 0.82);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.coming-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0 16px 48px;
+  max-width: 820px;
+  display: grid;
+  gap: 22px;
+}
+.coming-item {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 16px;
+  align-items: start;
+  scroll-margin-top: 80px;
+}
+.coming-item img,
+.coming-noart {
+  width: 110px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.coming-item h2 {
+  margin: 2px 0 4px;
+  font-size: 1.15rem;
+}
+.coming-year {
+  color: var(--muted);
+  font-weight: 400;
+}
+.coming-when-line {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.coming-note {
+  margin: 6px 0;
+  font-style: italic;
+}
+.coming-overview {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+@media (max-width: 520px) {
+  .coming-item {
+    grid-template-columns: 80px 1fr;
+    gap: 12px;
+  }
+  .coming-item img,
+  .coming-noart {
+    width: 80px;
+  }
+}
+
+/* Friends (/friends) and a friend's diary (/friends/{name}). */
+.friends-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+  max-width: 720px;
+  display: grid;
+  gap: 8px;
+}
+.friends-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+.friends-list a:hover,
+.friends-list a:focus-visible {
+  border-color: var(--accent);
+}
+.friends-name {
+  font-weight: 600;
+}
+/* History's Grid | Diary switch: two pills, the current one filled. */
+.view-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin: 2px 0 6px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.view-switch a {
+  padding: 4px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.view-switch a[aria-current="page"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.diary-month {
+  max-width: 820px;
+  margin: 0 auto 24px;
+  padding: 0 16px;
+}
+.diary-month h2 {
+  font-size: 1rem;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.diary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.diary-entry {
+  display: grid;
+  grid-template-columns: 52px 46px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.diary-day {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding-top: 2px;
+}
+.diary-poster img {
+  width: 46px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+  background: var(--surface);
+}
+.diary-title {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.diary-title:hover {
+  text-decoration: underline;
+}
+.diary-year {
+  color: var(--muted);
+  font-weight: 400;
+}
+.diary-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 0.85rem;
+}
+.diary-stars {
+  color: #e8b64c;
+  letter-spacing: 0.05em;
+}
+.diary-rewatch {
+  color: var(--muted);
+}
+.diary-review {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+/* ---------------------------------------------------------------- *
+ * Channels: live (channels.ts, the player's live mode)
+ * ---------------------------------------------------------------- */
+
+/* Nothing to pause or skip on a channel: the play button, the seek bar and
+   the jump buttons are hidden; volume, subtitles and fullscreen stay. */
+.player-live .plyr__controls [data-plyr="play"],
+.player-live .plyr__controls [data-plyr="rewind"],
+.player-live .plyr__controls [data-plyr="fast-forward"],
+.player-live .plyr__controls [data-plyr="restart"],
+.player-live .plyr__progress__container,
+.player-live .plyr__control--overlaid {
+  display: none !important;
+}
+
+.live-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.3);
+}
+
+.live-hint {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+/* Live TV (/live), Pluto TV's layout (LiveGuide.tsx): the highlighted channel
+   playing beside what is on, the guide below, channels down the side and
+   three hours across with a line at now. */
+.lg {
+  padding: 16px 20px 40px;
+}
+
+.lg-top {
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.lg-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+}
+
+.lg-preview-stage,
+.lg-preview-art,
+.lg-preview-player,
+.lg-preview-player video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lg-preview-art,
+.lg-preview-player video {
+  object-fit: cover;
+}
+
+.lg-preview-art {
+  opacity: 0.55;
+}
+
+.lg-preview-next {
+  position: absolute;
+  inset: auto 0 14px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.lg-preview-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.lg-info-when {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.lg-info-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  line-height: 1.15;
+}
+
+.lg-info-line {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.lg-info-overview {
+  margin: 12px 0 16px;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lg-info-channel {
+  margin: -6px 0 16px;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.lg-info-channel strong {
+  color: var(--text, inherit);
+  font-weight: 600;
+}
+
+.lg-grid {
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.lg-row {
+  display: grid;
+  grid-template-columns: 180px minmax(720px, 1fr);
+  min-height: 64px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lg-times {
+  min-height: 34px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.lg-chan {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.lg-chan-head {
+  font-weight: 600;
+}
+
+.lg-chan-number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.5em;
+}
+
+.lg-chan-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lg-row-on .lg-chan {
+  background: var(--surface-2);
+}
+
+.lg-track {
+  position: relative;
+}
+
+.lg-mark {
+  position: absolute;
+  top: 9px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.lg-now-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.lg-prog {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.lg-prog-now {
+  background: var(--surface-2);
+}
+
+.lg-prog:hover,
+.lg-prog:focus-visible,
+.lg-prog:focus {
+  z-index: 3;
+  outline: none;
+  background: #fff;
+  color: #0a0c10;
+}
+
+.lg-prog-title,
+.lg-prog-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lg-prog-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.lg-prog-line {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.lg-prog:hover .lg-prog-line,
+.lg-prog:focus .lg-prog-line {
+  color: #3a3f4a;
+}
+
+/* Wider than a phone: the guide fills the screen below the bar and only the
+   channel list scrolls, so moving down it never takes the preview away
+   (the owner on the TV, 2026-11-06). --lg-top is where the guide starts,
+   measured by LiveGuide. The times row stays on top of the list. */
+@media (min-width: 761px) {
+  .lg {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: calc(100vh - var(--lg-top, 0px));
+    height: calc(100dvh - var(--lg-top, 0px));
+    padding-bottom: 16px;
+  }
+  /* The preview no taller than about 40% of the screen, so the list below
+     always has room on a short screen (a TV browser can be 540 high). */
+  .lg-top {
+    flex: none;
+    grid-template-columns: minmax(0, min(46%, calc(40vh * 16 / 9))) minmax(0, 1fr);
+  }
+  .lg-grid {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .lg-times {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--bg);
+  }
+}
+
+/* A phone: the preview over what is on, and the guide scrolls sideways
+   under the channel names, which stay put. */
+@media (max-width: 760px) {
+  .lg {
+    padding: 8px 0 24px;
+  }
+  .lg-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .lg-info-overview {
+    -webkit-line-clamp: 2;
+  }
+  .lg-row {
+    grid-template-columns: 110px 900px;
+  }
+  /* Two short lines rather than "Buff…". */
+  .lg-chan {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .lg-chan-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    font-size: 0.82rem;
+    line-height: 1.2;
+  }
+}
+
+/* Live TV guide (/live), the earlier list: one card per channel. Home's "On now" row still uses these. */
+.live-guide {
+  display: grid;
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto 30px;
+  padding: 0 20px;
+  list-style: none;
+}
+
+.live-channel {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.live-channel:hover,
+.live-channel:focus-visible {
+  border-color: var(--accent);
+}
+
+.live-channel-art {
+  flex: none;
+  width: 192px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #1b1e26;
+}
+
+.live-channel-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.live-channel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.live-channel-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.live-channel-now {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.live-progress {
+  width: min(320px, 100%);
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.live-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Home's "On now" row. */
+.on-now-tile {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  width: 260px;
+  color: inherit;
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+
+.on-now-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1b1e26;
+}
+
+.on-now-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.on-now-live {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.on-now-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.on-now-tile:focus-visible .on-now-art,
+.on-now-tile:hover .on-now-art {
+  outline: 3px solid var(--accent);
 }

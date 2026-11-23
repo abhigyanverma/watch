@@ -1,6 +1,16 @@
+import { readCookie } from "@/lib/cookie-header";
+import { isPermittedForScreening } from "@/lib/screening-scope";
+import {
+  SCREENING_COOKIE,
+  resolveScreeningSession,
+  screeningState,
+  touchScreeningSession,
+} from "@/lib/screening";
 import { env } from "@/lib/env";
+import { logEvent } from "@/lib/events";
 import { getSessionFromRequest, sessionCookie, touchSession } from "@/lib/session";
 import { stripCredentials } from "@/lib/strip-credentials";
+import { stripSubtitleAds } from "@/lib/subtitle-ads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -169,7 +179,18 @@ function buildUpstreamHeaders(
   return headers;
 }
 
-function buildDownstreamHeaders(upstream: Response): Headers {
+/**
+ * Every poster/backdrop/photo URL this app builds (see posterUrl() etc. in
+ * src/lib/media.ts) carries a `tag` query param that changes only when the
+ * underlying artwork does — the URL is already content-addressed, so it is
+ * safe to cache indefinitely rather than defaulting to `no-store` like
+ * everything else this proxy serves.
+ */
+function isCacheableImage(decodedPath: string, url: URL): boolean {
+  return decodedPath.includes("/images/") && url.searchParams.has("tag");
+}
+
+function buildDownstreamHeaders(upstream: Response, cacheableImage: boolean): Headers {
   const headers = new Headers();
 
   for (const [key, value] of upstream.headers) {
@@ -195,7 +216,10 @@ function buildDownstreamHeaders(upstream: Response): Headers {
     headers.set("Accept-Ranges", "bytes");
   }
 
-  headers.set("Cache-Control", headers.get("cache-control") ?? "private, no-store");
+  headers.set(
+    "Cache-Control",
+    cacheableImage ? "public, max-age=31536000, immutable" : (headers.get("cache-control") ?? "private, no-store"),
+  );
   return headers;
 }
 
@@ -254,6 +278,25 @@ async function sanitisePlaylist(
   });
 }
 
+/** A subtitle track as WebVTT: small, text, and read whole to drop ad cues. */
+function isSubtitleTrack(decodedPath: string): boolean {
+  return /\/Subtitles\/\d+\/(?:\d+\/)?Stream\.vtt$/i.test(decodedPath);
+}
+
+const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024;
+
+async function cleanSubtitles(upstream: Response, headers: Headers): Promise<Response> {
+  const declared = Number(upstream.headers.get("content-length") ?? "0");
+  if (declared > MAX_SUBTITLE_BYTES) {
+    return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+  }
+  const cleaned = stripSubtitleAds(await upstream.text());
+  // text() has already decoded and measured it; neither upstream value holds.
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(cleaned, { status: upstream.status, statusText: upstream.statusText, headers });
+}
+
 /* ------------------------------------------------------------------ *
  * Handler
  * ------------------------------------------------------------------ */
@@ -262,9 +305,56 @@ const METHODS_WITHOUT_BODY = new Set(["GET", "HEAD", "OPTIONS", "DELETE"]);
 /** Statuses that must not carry a body, per RFC 9110. */
 const BODYLESS_STATUSES = new Set([101, 204, 205, 304]);
 
+/**
+ * A screening identity: no member session, no Jellyfin account of its own.
+ *
+ * Deviation from DESIGN-screening-room.md worth knowing about. The design
+ * proposed a shared `_screening` Jellyfin account (option B). There is no
+ * key-value store in this schema to keep such an account's password in, and
+ * inventing one to hold a Jellyfin credential is worse than the alternative:
+ * so the API key is attached instead, and screening-scope.ts is the entire
+ * boundary.
+ *
+ * That is only safe because that boundary is an item-scoped ALLOW-list, not a
+ * deny-list. Every path it permits is inert even with an admin credential —
+ * one film's stream, one film's images, its playback plan, and playback
+ * reporting. None of them can enumerate or reach anything else. If anyone
+ * widens those rules, this trade stops holding. Read the banner in
+ * screening-scope.ts first.
+ *
+ * The design's other reason for option B — that creating a screening should be
+ * a pure SQLite write with no Jellyfin call that can fail halfway — holds here
+ * even more strongly, since no account is created at all. And sharing one
+ * account's UserData, which option B had to work around with its own progress
+ * table, simply never arises; screening_progress exists for the same reason
+ * regardless.
+ */
+async function screeningIdentity(
+  request: Request,
+): Promise<{ itemIds: string[]; deviceId: string; sessionId: string } | null> {
+  // readCookie, not a regex — see cookie-header.ts for how that failed.
+  const value = readCookie(request.headers.get("cookie"), SCREENING_COOKIE);
+  if (!value) return null;
+
+  const resolved = resolveScreeningSession(value);
+  if (!resolved) return null;
+
+  // Checked per request, which is what lets a revoke kill a stream in progress
+  // within one HLS segment.
+  const state = screeningState(resolved);
+  if (state.state === "ended") return null;
+
+  return {
+    itemIds: resolved.items.map((i) => i.jellyfinItemId),
+    deviceId: resolved.jellyfinDeviceId,
+    sessionId: resolved.sessionId,
+  };
+}
+
 async function proxy(request: Request): Promise<Response> {
   const session = getSessionFromRequest(request);
-  if (!session) {
+  const screening = session ? null : await screeningIdentity(request);
+  if (!session && !screening) {
     return Response.json(
       { error: "unauthenticated", message: "Sign in to continue." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
@@ -296,9 +386,22 @@ async function proxy(request: Request): Promise<Response> {
     );
   }
 
+  // A screening identity is default-deny: only the explicit allow-list, scoped
+  // to this screening's own item, ever passes. This check comes before the
+  // member deny-list because for a screening the deny-list is the WRONG shape —
+  // it assumes the Jellyfin account policy is the real boundary, and here there
+  // is no such policy to fall back on.
+  if (screening && !isPermittedForScreening(decodedPath, screening.itemIds)) {
+    console.warn(`[jf] screening ${screening.sessionId} refused ${request.method} /${decodedPath}`);
+    return Response.json(
+      { error: "forbidden", message: "Not part of this screening." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   if (isDenied(decodedPath)) {
     console.warn(
-      `[jf] denied ${request.method} /${decodedPath} for user ${session.username}`,
+      `[jf] denied ${request.method} /${decodedPath} for user ${session?.username ?? "screening"}`,
     );
     return Response.json(
       { error: "forbidden", message: "This endpoint is not available through this server." },
@@ -312,7 +415,11 @@ async function proxy(request: Request): Promise<Response> {
   try {
     upstream = await fetch(target, {
       method: request.method,
-      headers: buildUpstreamHeaders(request, session.jellyfinToken, session.jellyfinDeviceId),
+      headers: buildUpstreamHeaders(
+        request,
+        session ? session.jellyfinToken : env.jellyfinApiKey,
+        session ? session.jellyfinDeviceId : screening!.deviceId,
+      ),
       body: METHODS_WITHOUT_BODY.has(request.method) ? undefined : request.body,
       // Required by the fetch spec when the body is a stream: tells undici we
       // will finish sending before reading the response.
@@ -332,20 +439,53 @@ async function proxy(request: Request): Promise<Response> {
       return new Response(null, { status: 499 });
     }
     console.error(`[jf] upstream fetch failed for ${request.method} /${decodedPath}:`, error);
+    logEvent({
+      category: "internal_api",
+      severity: "error",
+      source: "jf_proxy",
+      message: `Jellyfin unreachable for ${request.method} /${decodedPath}`,
+      detail: { method: request.method, path: decodedPath, error: error instanceof Error ? error.message : String(error) },
+      username: session?.username ?? "screening",
+    });
     return Response.json(
       { error: "upstream_unavailable", message: "The media server is not responding." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const headers = buildDownstreamHeaders(upstream);
+  if (upstream.status >= 500) {
+    // Jellyfin itself failed the request — often how a corrupt file or a
+    // transcode crash first shows up, since the browser just sees a stream
+    // that stops. Logged, not blocked: the response still passes through.
+    logEvent({
+      category: "playback",
+      severity: "warning",
+      source: "jellyfin",
+      message: `Jellyfin returned ${upstream.status} for ${request.method} /${decodedPath}`,
+      detail: { method: request.method, path: decodedPath, status: upstream.status },
+      username: session?.username ?? "screening",
+    });
+  }
+
+  const cacheable = isCacheableImage(decodedPath, url);
+  const headers = buildDownstreamHeaders(upstream, cacheable);
 
   // Sliding renewal. `touchSession` is a no-op until the session has burned
   // most of its lifetime, which keeps a seek-heavy playback session from
   // issuing a SQLite write per Range request.
+  //
+  // Never on a publicly cacheable image: Cloudflare may keep that response
+  // and hand it to anyone who asks for the same poster, so a Set-Cookie on it
+  // would give one viewer's session to strangers. The renewal waits for the
+  // next ordinary request, which comes within seconds.
   try {
-    if (touchSession(session)) {
+    if (session && !cacheable && touchSession(session)) {
       headers.append("Set-Cookie", sessionCookie(session.sessionId));
+    } else if (screening) {
+      // A screening session has no sliding cookie to renew — its lifetime is
+      // the viewing window, not an idle timer. Just record that it is alive,
+      // so the curator's list can say "last seen" without a play-by-play.
+      touchScreeningSession(screening.sessionId);
     }
   } catch (error) {
     console.warn("[jf] session renewal failed:", error);
@@ -360,6 +500,12 @@ async function proxy(request: Request): Promise<Response> {
     isPlaylist(decodedPath, upstream)
   ) {
     return sanitisePlaylist(upstream, headers);
+  }
+
+  // Release-group and subtitle-site ads ride along as timed cues
+  // ("Official YIFY movies site: YTS.BZ"); see subtitle-ads.ts.
+  if (request.method === "GET" && upstream.status === 200 && upstream.body && isSubtitleTrack(decodedPath)) {
+    return cleanSubtitles(upstream, headers);
   }
 
   // The body is handed straight through as a stream. `upstream.body` is a

@@ -1,4 +1,5 @@
 import { pruneExpiredSessions } from "@/lib/db";
+import { logEvent } from "@/lib/events";
 import { getClientIp, getUserAgent } from "@/lib/ip";
 import {
   authenticateByName,
@@ -10,7 +11,7 @@ import {
   LOGIN_LIMIT,
   rateLimitHeaders,
 } from "@/lib/ratelimit";
-import { createSessionForLogin, sessionCookie } from "@/lib/session";
+import { createSessionForLogin, signInCookies, withCookies, SuspendedAccountError } from "@/lib/session";
 import { readJsonBody, ValidationError } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -76,6 +77,14 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     if (error instanceof JellyfinError && error.status === 0) {
       console.error("[auth/login] Jellyfin unreachable:", error.message);
+      logEvent({
+        category: "internal_api",
+        severity: "error",
+        source: "auth_login",
+        message: "Jellyfin unreachable during login",
+        detail: { error: error.message },
+        username,
+      });
       return Response.json(
         { error: "upstream_unavailable", message: "The media server is not responding." },
         { status: 502, headers: NO_STORE },
@@ -92,6 +101,13 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!auth?.AccessToken || !auth.User?.Id) {
     console.error("[auth/login] Unexpected Jellyfin auth payload shape.");
+    logEvent({
+      category: "internal_api",
+      severity: "error",
+      source: "auth_login",
+      message: "Jellyfin returned an unexpected auth payload shape",
+      username,
+    });
     return Response.json(
       { error: "upstream_error", message: "The media server returned an unexpected response." },
       { status: 502, headers: NO_STORE },
@@ -106,20 +122,33 @@ export async function POST(request: Request): Promise<Response> {
     console.warn("[auth/login] session prune failed:", error);
   }
 
-  const sessionId = createSessionForLogin({
-    jellyfinUserId: auth.User.Id,
-    username: auth.User.Name ?? username,
-    jellyfinToken: auth.AccessToken,
-    jellyfinDeviceId: deviceId,
-    userAgent: getUserAgent(request),
-    ip,
-  });
+  let sessionId: string;
+  try {
+    sessionId = createSessionForLogin({
+      jellyfinUserId: auth.User.Id,
+      username: auth.User.Name ?? username,
+      jellyfinToken: auth.AccessToken,
+      jellyfinDeviceId: deviceId,
+      userAgent: getUserAgent(request),
+      ip,
+    });
+  } catch (error) {
+    if (error instanceof SuspendedAccountError) {
+      // Same shape as a wrong password: no session, and nothing said about
+      // why. Whoever suspended this account can explain if they want to.
+      return Response.json(
+        { error: "unauthorized", message: "Sign-in failed. Check your username and password." },
+        { status: 401, headers: NO_STORE },
+      );
+    }
+    throw error;
+  }
 
   return Response.json(
     { ok: true, username: auth.User.Name ?? username },
     {
       status: 200,
-      headers: { ...NO_STORE, "Set-Cookie": sessionCookie(sessionId) },
+      headers: withCookies(NO_STORE, signInCookies(request, sessionId)),
     },
   );
 }

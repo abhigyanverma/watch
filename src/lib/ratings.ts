@@ -1,6 +1,7 @@
 import "server-only";
 
 import { asRow, getDb } from "./db";
+import { logEvent, recordExternalApiCall } from "./events";
 
 /**
  * External ratings via OMDb.
@@ -22,7 +23,8 @@ const OMDB_ENDPOINT = "https://www.omdbapi.com/";
  * visible title, so without caching a few page loads would exhaust it. Ratings
  * move slowly; a week-old number is fine.
  */
-const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const RATING_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const CACHE_TTL_MS = RATING_CACHE_TTL_MS;
 
 export interface Ratings {
   imdb: string | null;
@@ -48,6 +50,43 @@ function readCache(imdbId: string): CacheRow | undefined {
   );
 }
 
+export interface CachedRatingNumbers {
+  imdbRating: number | null;
+  imdbVotes: number | null;
+}
+
+/**
+ * Bulk, cache-only read for a whole page of films at once (Browse's
+ * popularity ranking) — deliberately NOT getRatings() in a loop. Calling
+ * getRatings() per film would fire a live OMDb request for every uncached
+ * title on a single page render: hundreds of parallel network calls against
+ * a 1000/day free-tier cap, for a page that just needs whatever numbers are
+ * already on hand. Whatever isn't cached yet simply has no IMDb number here
+ * — it backfills naturally the next time someone visits that film's own
+ * page, which already calls getRatings().
+ */
+export function getCachedRatingsBulk(imdbIds: string[]): Map<string, CachedRatingNumbers> {
+  const result = new Map<string, CachedRatingNumbers>();
+  if (imdbIds.length === 0) return result;
+
+  const db = getDb();
+  const placeholders = imdbIds.map(() => "?").join(",");
+  const rows = db
+    .prepare(`SELECT imdb_id, imdb_rating, imdb_votes FROM rating_cache WHERE imdb_id IN (${placeholders})`)
+    .all(...imdbIds) as Array<{ imdb_id: string; imdb_rating: string | null; imdb_votes: string | null }>;
+
+  for (const row of rows) {
+    const rating = row.imdb_rating ? Number.parseFloat(row.imdb_rating) : null;
+    // OMDb's vote count is comma-formatted ("12,345"), not a bare number.
+    const votes = row.imdb_votes ? Number.parseInt(row.imdb_votes.replace(/,/g, ""), 10) : null;
+    result.set(row.imdb_id, {
+      imdbRating: Number.isFinite(rating) ? rating : null,
+      imdbVotes: Number.isFinite(votes) ? votes : null,
+    });
+  }
+  return result;
+}
+
 function writeCache(imdbId: string, ratings: Omit<Ratings, "cached">): void {
   getDb()
     .prepare(
@@ -68,6 +107,34 @@ function writeCache(imdbId: string, ratings: Omit<Ratings, "cached">): void {
       ratings.metacritic,
       Date.now(),
     );
+}
+
+/**
+ * What this IMDb id is — film, series, or an episode of which series — from
+ * the response the ratings were just read out of. Jellyfin matches episode
+ * files as films, so this is how they are found (series-detect.ts). Free: no
+ * extra OMDb call.
+ */
+function writeTitleKind(
+  imdbId: string,
+  data: { Type?: string; seriesID?: string; Season?: string; Episode?: string },
+): void {
+  const type = data.Type?.trim().toLowerCase();
+  if (!type) return;
+  const num = (v: string | undefined) => {
+    const n = Number.parseInt(v ?? "", 10);
+    return Number.isFinite(n) ? n : null;
+  };
+  const series = data.seriesID && data.seriesID !== "N/A" ? data.seriesID : null;
+  getDb()
+    .prepare(
+      `INSERT INTO omdb_title_kind (imdb_id, type, series_imdb_id, season, episode, fetched_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(imdb_id) DO UPDATE SET
+         type = excluded.type, series_imdb_id = excluded.series_imdb_id,
+         season = excluded.season, episode = excluded.episode, fetched_at = excluded.fetched_at`,
+    )
+    .run(imdbId, type, series, num(data.Season), num(data.Episode), Date.now());
 }
 
 /**
@@ -121,6 +188,10 @@ export async function getRatings(imdbId: string | undefined): Promise<Ratings | 
       imdbVotes?: string;
       Metascore?: string;
       Ratings?: Array<{ Source: string; Value: string }>;
+      Type?: string;
+      seriesID?: string;
+      Season?: string;
+      Episode?: string;
     };
 
     if (data.Response === "False") throw new Error(data.Error ?? "OMDb error");
@@ -139,9 +210,20 @@ export async function getRatings(imdbId: string | undefined): Promise<Ratings | 
     };
 
     writeCache(imdbId, ratings);
+    writeTitleKind(imdbId, data);
+    recordExternalApiCall("omdb", true);
     return { ...ratings, cached: false };
   } catch (error) {
     console.warn(`[ratings] OMDb lookup failed for ${imdbId}:`, error);
+    recordExternalApiCall("omdb", false);
+    logEvent({
+      category: "external_api",
+      severity: "warning",
+      source: "omdb",
+      message: `OMDb ratings lookup failed for ${imdbId}`,
+      detail: { imdbId, error: error instanceof Error ? error.message : String(error) },
+      itemId: imdbId,
+    });
     // Stale beats absent.
     if (cached) {
       return {

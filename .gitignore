@@ -8,8 +8,33 @@ next-env.d.ts
 # Local secrets and the database (contains live Jellyfin access tokens).
 .env
 .env.local
+# Machine-specific host-path overrides for running on Docker CE inside WSL
+# (Linux forms of MEDIA_PATH etc). No secrets, but it describes this box's
+# drive layout and is meaningless on any other machine.
+.env.wsl-paths
+# Any hand-made copy of a secrets file. One of these was very nearly
+# committed on 2026-09-05 - .env itself is ignored, its backups were not.
+.env.bak*
+.env.*.bak
 data/
+# Where docker-compose.yml points the worker's backup folder when BACKUP_PATH
+# is unset. A backup holds .env; it must never be committed.
+backups/
 *.db
 *.db-shm
 *.db-wal
 tsconfig.tsbuildinfo
+
+# .NET build output (dupefinder/) — same reasoning as node_modules/ above.
+dupefinder/**/bin/
+dupefinder/**/obj/
+
+# Android signing material. The real keystore lives in
+# C:\Users\Dell\jellyfin-gate-backups and in GitHub Actions secrets, never
+# here — this repo is public, and whoever holds this key can ship an update
+# that installs silently over the real app. Patterns rather than a filename
+# because the mistake to catch is the one nobody meant to make (see the
+# .env.bak-* incident above).
+*.jks
+*.keystore
+keystore.properties

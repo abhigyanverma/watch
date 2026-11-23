@@ -23,6 +23,14 @@ services:
     image: jellyfin/jellyfin:10.11.11
     container_name: jellyfin
     restart: unless-stopped
+    # This host is a 2-core/4-thread i3-6100 — Jellyfin's own software
+    # transcode is the single biggest CPU consumer on the box, so it gets the
+    # most headroom, but capped below the full logical count so the gate
+    # always has room to breathe. cpu_shares is the relative-priority weight
+    # under real contention (works without Swarm); the gate's is 4x this one.
+    cpus: "2.5"
+    mem_limit: 2g
+    cpu_shares: 512
     networks:
       - internal
     volumes:
@@ -49,12 +57,27 @@ services:
       context: .
       dockerfile: Dockerfile
       # Explicit, and not optional. Docker builds the LAST stage when no target
-      # is given, and the last stage in the Dockerfile is `worker` — omitting
-      # this silently produces a gateway image containing ffmpeg and no
-      # server.js, which starts and then does nothing useful.
+      # is given, and the last stage in the Dockerfile is now `party` (it was
+      # `worker` before that stage existed) — omitting this silently produces
+      # a gateway image containing neither ffmpeg nor server.js, which starts
+      # and does nothing useful. Every stage in this file sets target
+      # explicitly for exactly this reason; don't add one that doesn't.
       target: runtime
+      args:
+        # NEXT_PUBLIC_PARTY_WS_PATH was removed 2026-08-28 along with the
+        # WebSocket transport it configured. The watch party now uses SSE on
+        # this same origin (src/lib/party-bus.ts), so there is no separate
+        # realtime host to point anything at.
+        {}
     container_name: jellyfin-gate
     restart: unless-stopped
+    # Deliberately the lowest cpus ceiling of the three real services but the
+    # highest cpu_shares (relative-priority weight) — this is the process a
+    # real visitor is waiting on, so under CPU contention from a transcode it
+    # should win scheduling even though its own ceiling is modest.
+    cpus: "1.5"
+    mem_limit: 512m
+    cpu_shares: 2048
     depends_on:
       jellyfin:
         condition: service_healthy
@@ -79,8 +102,60 @@ services:
       # Optional. Without it the ratings row falls back to Jellyfin's own
       # TMDB score; with it, IMDb / Rotten Tomatoes / Metacritic appear.
       - OMDB_API_KEY=${OMDB_API_KEY:-}
+      # Optional. Powers "fetch a missing subtitle from OpenSubtitles" (both
+      # the consumer-facing item-page button and Library Review's action).
+      - OPENSUBTITLES_API_KEY=${OPENSUBTITLES_API_KEY:-}
+      # Optional. Powers Library Review's "Change poster" action and half of
+      # parental control's content-warning backfill (content-warnings.ts).
+      - TMDB_READ_ACCESS_TOKEN=${TMDB_READ_ACCESS_TOKEN:-}
+      # Optional. The other half of parental control's content-warning
+      # backfill — see the attribution note in curator.html's Users tab
+      # before setting this on a deployment other people can see.
+      - DDD_API_KEY=${DDD_API_KEY:-}
+      - MEDIA_LIBRARY=/media
+      - MEDIA_EXCLUDED=/excluded
+      # The real Windows path behind /media, for building file:// links the
+      # dashboard can open in Explorer. Container paths mean nothing on the
+      # host side of that link.
+      - HOST_MEDIA_PATH=${MEDIA_PATH:-./media}
+      # Read side of the offline-download cache the worker writes into (see
+      # the worker service below) — the gate's own download route serves
+      # straight from here once a prepare job is done.
+      - MEDIA_DOWNLOADS_CACHE=/downloads-cache
+      # Where an uploaded-but-unreviewed film from a Langlois-mode user
+      # lands. Read-write here (unlike jellyfin's mount) because the upload
+      # route writes directly into it, and the approve/reject admin routes
+      # move or delete from it.
+      - MEDIA_QUARANTINE=/quarantine
+      # Same watch-folder drop zone the worker service points MEDIA_INCOMING
+      # at below. Only touched by the upload-approval route, which moves an
+      # approved file here so the worker's existing pipeline picks it up —
+      # this is the ONE thing the gate ever writes into MEDIA_INCOMING for.
+      - MEDIA_INCOMING=/incoming
     volumes:
       - gate-data:/app/data
+      # Read-write, unlike the jellyfin service's read-only mount: the library
+      # review dashboard (/api/admin/library/*) needs to move files out of the
+      # library (duplicates, excluded items) on the admin's say-so. Jellyfin
+      # itself still can't touch media — this grants the gate the capability,
+      # not Jellyfin.
+      - ${MEDIA_PATH:-./media}:/media
+      # A SEPARATE mount, deliberately not a subfolder of the line above.
+      # Jellyfin scans its library root recursively, so an excluded-items
+      # folder living inside it gets re-indexed as new items on the very next
+      # scan — silently undoing the exclusion. This must be outside whatever
+      # directory MEDIA_PATH points at.
+      - ${MEDIA_EXCLUDED_PATH:-./media-excluded}:/excluded
+      # Shared with the worker (below), which is the process that actually
+      # writes into it. Read-write here too: a cached file can outlive its
+      # job row (manual cleanup) and the gate needs to notice that and
+      # re-queue, same failure-open reasoning as the download route itself.
+      - ${MEDIA_DOWNLOADS_CACHE_PATH:-./media-downloads-cache}:/downloads-cache
+      - ${MEDIA_QUARANTINE_PATH:-./media-quarantine}:/quarantine
+      # Shared with the worker's own mount of the same host path below —
+      # the ONE thing the gate writes here is an approved upload; the
+      # worker is what actually watches/processes this folder otherwise.
+      - ${MEDIA_INCOMING:-./media/incoming}:/incoming
 
   # Watch-folder ingest. Converts anything a browser cannot direct-play and
   # publishes it into the library Jellyfin actually reads.
@@ -94,10 +169,52 @@ services:
       context: .
       dockerfile: Dockerfile
       # Separate target: it carries ffmpeg, which the gateway image does not
-      # need and which costs ~100 MB.
+      # need and which costs ~141 MB.
       target: worker
     container_name: jellyfin-gate-worker
     restart: unless-stopped
+    # In WORKER_MODE=queue the script drains what's queued and exits 0 (see the
+    # WORKER_MODE note below). Left alone, `restart: unless-stopped` then
+    # respawns the whole container immediately, forever — roughly 8,600
+    # container starts a day on an idle box, and because Docker applies
+    # exponential backoff to those restarts (observed: 9s, 14s, 28s, 54s,
+    # capping at 60s) a job queued by the gate's Transform button could sit
+    # unnoticed for up to a minute.
+    #
+    # Wrapping the same script in a shell loop keeps ONE container resident and
+    # re-runs the drain on a fixed, predictable interval instead. Cheaper (no
+    # per-cycle container/network/mount setup) and more responsive. The trap
+    # forwards SIGTERM to the node child so `docker compose stop worker` still
+    # shuts a conversion down cleanly rather than waiting out the timeout and
+    # being SIGKILLed mid-transcode.
+    #
+    # This deliberately does NOT change what the worker acts on: still only
+    # explicitly queued jobs, still no folder watching or library-wide scan.
+    command:
+      - sh
+      - -c
+      - |
+        trap 'kill -TERM "$$child" 2>/dev/null; exit 0' TERM INT
+        while true; do
+          node /app/scripts/media-worker.mjs & child=$$!
+          wait "$$child"
+          sleep "$${WORKER_IDLE_SLEEP_SECONDS:-60}"
+        done
+    # Same weight class as jellyfin: it's the other software-encode process
+    # on this box, and PAUSE_WHILE_STREAMING already keeps it from running
+    # concurrently with active playback by design — this ceiling is a safety
+    # net for the cases that doesn't cover (multiple simultaneous conversions).
+    #
+    # 2g, was 1g, for the upload virus scan: clamscan loads ClamAV's whole
+    # signature database (~8 million signatures) into memory for each scan,
+    # about 1.2-1.5 GB, then gives it back. Conversions and scans take turns
+    # in one loop, so they never add up. Under 2g a scan is killed for memory;
+    # it is then logged as a failed scan and retried an hour later, never
+    # passed. Docker Desktop's VM must have room for this plus Jellyfin and
+    # the gate (Settings > Resources > Memory; 6 GB is comfortable).
+    cpus: "1.5"
+    mem_limit: 2g
+    cpu_shares: 512
     depends_on:
       jellyfin:
         condition: service_healthy
@@ -110,10 +227,19 @@ services:
       - MEDIA_INCOMING=/incoming
       - MEDIA_LIBRARY=/media
       - WATCH_POLL_SECONDS=${WATCH_POLL_SECONDS:-30}
+      # How long the queue-mode wrapper loop (see `command:` above) sleeps
+      # between drains. Lower = a queued Transform job starts sooner; higher =
+      # fewer wakeups on an idle box. Only meaningful in WORKER_MODE=queue.
+      - WORKER_IDLE_SLEEP_SECONDS=${WORKER_IDLE_SLEEP_SECONDS:-60}
+      # "queue" (default): drains only what the gate's Transform button
+      # queued in media_jobs, then exits — no folder watching, no
+      # library-wide auto-discovery. Set WORKER_MODE=watch to restore the
+      # old always-on daemon behaviour below.
+      - WORKER_MODE=${WORKER_MODE:-queue}
       # Continuously upgrade the existing library, not just new drops. Anything
       # a browser cannot direct-play gets converted in place; the original is
       # moved to MEDIA_ARCHIVE, which must sit OUTSIDE the library or Jellyfin
-      # indexes both as separate movies.
+      # indexes both as separate movies. Only takes effect in WORKER_MODE=watch.
       - LIBRARY_SCAN=${LIBRARY_SCAN:-true}
       - LIBRARY_SCAN_INTERVAL_MINUTES=${LIBRARY_SCAN_INTERVAL_MINUTES:-60}
       - MEDIA_ARCHIVE=/incoming/.processed
@@ -124,16 +250,190 @@ services:
       # than `slow` for a modest size increase — the right trade when the
       # alternative is a queue that takes all day.
       - TRANSCODE_PRESET=${TRANSCODE_PRESET:-veryfast}
+      # Where processDownloadJob() writes prepared offline-download files —
+      # this is the process that actually produces them; the gate only reads
+      # what lands here (see the gate service's own mount above).
+      - MEDIA_DOWNLOADS_CACHE=/downloads-cache
+      # Virus scan of Langlois-mode uploads waiting in quarantine (ClamAV,
+      # scripts/upload-scan.mjs). Never while someone is watching (the same
+      # PAUSE_WHILE_STREAMING check). Signatures are fetched by freshclam just
+      # before a scan when a day old. UPLOAD_SCAN=false turns it off; uploads
+      # then wait and cannot be approved.
+      - UPLOAD_SCAN=${UPLOAD_SCAN:-true}
+      - MEDIA_QUARANTINE=/quarantine
+      - CLAMAV_DB=/var/lib/clamav
+      # Bigger files are scanned up to this much (ClamAV's ceiling is 4 GB);
+      # the verdict then says only part of it was scanned.
+      - UPLOAD_SCAN_MAX_MB=${UPLOAD_SCAN_MAX_MB:-4000}
+      # The site's "Backup" job runs here (scripts/backup.mjs), on the
+      # schedule in the console's Health tab. Where each part is mounted:
+      # see the last four volumes below.
+      - BACKUP_DIR=/backups
+      - BACKUP_JELLYFIN_CONFIG=/jellyfin-config
+      - BACKUP_STACK_DIR=/stack
     volumes:
       # Same database file as the gate. Safe because it is in WAL mode — the
       # worker's progress writes do not block the gateway's page renders.
       - gate-data:/app/data
+      # The uploads waiting for their scan. Read-write only for the scanner's
+      # heartbeat file; the worker never moves or deletes an upload (approve
+      # and reject are the gate's, the curator's decision).
+      - ${MEDIA_QUARANTINE_PATH:-./media-quarantine}:/quarantine
+      # ClamAV's signatures, kept across rebuilds (~300 MB the first time).
+      - clamav-db:/var/lib/clamav
       - ${MEDIA_INCOMING:-./media/incoming}:/incoming
       # Writable here, unlike the read-only mount on the jellyfin service: this
       # is the process that publishes new files into the library.
       - ${MEDIA_PATH:-./media}:/media
+      - ${MEDIA_DOWNLOADS_CACHE_PATH:-./media-downloads-cache}:/downloads-cache
+      # For the backup. BACKUP_PATH is the backup folder on the drive (on the
+      # Mac, the drive's jellyfin-gate-backups). The backup refuses a folder
+      # with no earlier backup and no .watch-backups file in it, so an unset
+      # BACKUP_PATH (./backups) or a drive missing at start-up, which Docker
+      # answers by creating an empty folder on the Mac's own disk, gets no
+      # backup rather than one in the wrong place.
+      - ${BACKUP_PATH:-./backups}:/backups
+      # Read-only: the backup only reads these. Jellyfin's config is tarred
+      # while Jellyfin runs, as the old host script did.
+      - jellyfin-config:/jellyfin-config:ro
+      - ./.env:/stack/.env:ro
+      - ./docker-compose.yml:/stack/docker-compose.yml:ro
     # GPU access is in docker-compose.linux.yml. Without it the worker encodes
     # in software — correct, just slower.
+
+  # Duplicate-video detection. A thin HTTP API of our own (dupefinder/) over
+  # VDF.Core, the detection engine from 0x90d/videoduplicatefinder, vendored at
+  # dupefinder/VDF.Core. Deliberately NOT VDF.Web, which ships its own whole UI:
+  # the point is jellyfin-gate's own console calling a purpose-built internal
+  # API. See dupefinder/README.md and vdf_jellyfin_gate_handoff.md.
+  #
+  # PROFILE-GATED, and that is the important line in this block. A plain
+  # `docker compose up -d` — what the boot script and every routine restart run
+  # — must not build or start this. A Docker image build is the single heaviest
+  # write load on this machine, whose boot SSD is failing (three 0x154 crashes
+  # on 2026-09-05, one of them during a rebuild). Starting it is an explicit,
+  # deliberate act, with someone watching:
+  #
+  #   docker compose --env-file .env --env-file .env.wsl-paths \
+  #     --profile dupefinder up -d --build dupefinder
+  #
+  # Not on the `edge` network and not in the tunnel's hostname list: this is a
+  # curator-only tool, reachable from the gate container over `internal` and
+  # from this host's own loopback, and from nowhere else.
+  # The home door: the site on this Mac's home network, without Cloudflare
+  # (scripts/home-door.mjs). A device in the same flat, such as the TV app when
+  # it finds the door, loads http://<this Mac>:3080 instead of going out to
+  # Cloudflare and back. On 2026-11-16 the home line reached Cloudflare in
+  # Paris and a TV in the same flat could not start an episode. The door only
+  # passes requests to the gate; it refuses any Host that is not a home
+  # address. HOME_DOOR_BIND=127.0.0.1 keeps it off the network.
+  #
+  # Runs from the worker image (it carries the script), so a deploy that
+  # promotes the worker updates it too: `docker compose up -d --no-build
+  # --force-recreate gate worker home-door`.
+  home-door:
+    image: watch-worker:latest
+    pull_policy: never
+    container_name: jellyfin-gate-home-door
+    restart: unless-stopped
+    command: ["node", "/app/scripts/home-door.mjs"]
+    cpus: "0.5"
+    mem_limit: 128m
+    depends_on:
+      - gate
+    networks:
+      - edge
+    ports:
+      - "${HOME_DOOR_BIND:-0.0.0.0}:3080:3080"
+    environment:
+      - PUBLIC_URL=${PUBLIC_URL:?set PUBLIC_URL in .env}
+      - HOME_DOOR_UPSTREAM=http://gate:3000
+
+  dupefinder:
+    profiles: ["dupefinder"]
+    build:
+      context: ./dupefinder
+      dockerfile: Dockerfile
+    container_name: jellyfin-gate-dupefinder
+    restart: unless-stopped
+    # Scanning is ffmpeg-bound and will happily eat the box. Same ceiling as the
+    # worker, and the lowest priority weight of anything here: a duplicate scan
+    # is never what a real visitor is waiting on.
+    cpus: "1.5"
+    mem_limit: 1g
+    cpu_shares: 256
+    networks:
+      - internal
+    ports:
+      # Loopback, same posture as the gate. This is what lets the static
+      # prototype page (a browser file:// tab on this host, the curator.html
+      # pattern) call the API directly while the UI shape is still being
+      # validated — no image rebuild in that loop. Once this is folded into
+      # gate's own build, the browser goes through gate and this can drop.
+      - "${DUPEFINDER_BIND:-127.0.0.1}:8082:8080"
+    environment:
+      - DUPEFINDER_API_KEY=${DUPEFINDER_API_KEY:?set DUPEFINDER_API_KEY in .env}
+      - MEDIA_LIBRARY=/media
+      # Not a file path like the gate's DATABASE_PATH — VDF.Core wants the
+      # FOLDER it may keep its own scanned-files cache in.
+      - DATABASE_PATH=/app/data
+    volumes:
+      # VDF.Core's own cache of per-file hashes. Persisting it is what makes a
+      # second scan cheap; losing it costs time, never correctness.
+      - dupefinder-data:/app/data
+      # Read-WRITE, like the gate's mount and unlike jellyfin's: culling
+      # duplicates is the entire point of this service. /api/delete will only
+      # remove a path the last completed scan itself flagged (see Program.cs).
+      - ${MEDIA_PATH:-./media}:/media
+
+  # Watch-party realtime service — chat + playback sync over WebSocket. See
+  # DESIGN-watch-party.md and scripts/party-server.mts's own header comment.
+  #
+  # NOT started by a plain `docker compose up -d` yet: it has no `ports:`
+  # entry and nothing routes to it at the edge, so bringing it up alone does
+  # nothing reachable — that routing (a cloudflared ingress rule, or the
+  # native-Windows-tunnel equivalent this project actually runs in
+  # production; see the jellyfin-gate-tunnel-architecture-drift note) still
+  # needs to be wired up and smoke-tested before this is real. Until then,
+  # start it explicitly and by itself for local testing:
+  #
+  #   docker compose up -d --build party
+  # RETIRED 2026-08-28. Do not start this service.
+  #
+  # Watch-party realtime moved into the gate process and off WebSockets — see
+  # src/lib/party-bus.ts. The short version: this service spoke WebSocket over
+  # `/ws/party`, a path that was never routed, because production fronts the
+  # app with a remotely managed Cloudflare tunnel whose ingress rules live in
+  # the Cloudflare dashboard rather than in any file here. Every watch party
+  # was therefore inert. SSE over the gate's own :3000 needs no edge change.
+  #
+  # Running this alongside the new implementation would be ACTIVELY HARMFUL,
+  # not merely redundant: its empty-room sweep counts *its own* WebSocket
+  # connections, would see zero for every room now that clients connect to the
+  # gate instead, and would auto-end every live party after fifteen minutes.
+  #
+  # Kept in the file (rather than deleted) so the reasoning survives, and
+  # renamed so `docker compose up` cannot start it by accident. scripts/
+  # party-server.mts is likewise kept but no longer runs.
+  party-retired:
+    profiles: ["retired"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: party
+    container_name: jellyfin-gate-party
+    restart: "no"
+    cpus: "0.5"
+    mem_limit: 256m
+    networks:
+      - edge
+    environment:
+      - DATABASE_PATH=/app/data/jellyfin-gate.db
+      - PARTY_PORT=${PARTY_PORT:-4001}
+    volumes:
+      # Same database file as the gate and the worker — safe under WAL, same
+      # reasoning as the worker service's own comment on this line.
+      - gate-data:/app/data
 
   # Cloudflare tunnel. Outbound-only, so there is no port to forward and no
   # inbound firewall rule to get wrong.
@@ -154,6 +454,10 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: jellyfin-gate-tunnel
     restart: unless-stopped
+    # A lightweight outbound-only proxy — no real CPU need, capped mainly so
+    # a runaway reconnect loop can't become a resource problem of its own.
+    cpus: "0.25"
+    mem_limit: 128m
     depends_on:
       - gate
     networks:
@@ -196,25 +500,6 @@ services:
     # until it silently did not. Leaving discovery to cloudflared costs a slower
     # reconnect while it times out the unreachable half, and is the only thing
     # that survives the flip.
-    environment:
-      # TWO WAYS TO AUTHENTICATE THIS CONNECTOR.
-      #
-      # 1. Token (default, and the right choice for a machine that is not
-      #    yours). Create the tunnel in the Zero Trust dashboard, copy its
-      #    connector token, put it in .env. Nothing to log into on this host,
-      #    no certificate on its disk, and the ingress rules live in the
-      #    dashboard rather than in a config.yml somebody has to write.
-      #
-      #    The token IS a credential: anyone holding it can run a connector
-      #    for this tunnel. It belongs in .env, which is gitignored.
-      #
-      # 2. Credentials file, for a host that has run `cloudflared tunnel
-      #    login`. Leave TUNNEL_TOKEN unset and point CF_CREDS_DIR at the
-      #    directory holding cert.pem, the tunnel JSON and config.yml.
-      #
-      # Setting both is not an error — an empty TUNNEL_TOKEN is ignored and
-      # cloudflared falls through to the credentials file. Verified.
-      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
     command: >
       tunnel --loglevel info
       --protocol ${CF_PROTOCOL:-http2}
@@ -229,17 +514,10 @@ services:
       #
       # Read-only: this container has no business rewriting your credentials.
       #
-      # Defaults to an empty directory in the repo, which is all a token-mode
-      # connector needs — it reads nothing from disk. A host using the
-      # credentials-file mode sets CF_CREDS_DIR to wherever
-      # `cloudflared tunnel login` wrote them: ~/.cloudflared on Linux, or
-      # C:/Users/<name>/.cloudflared on Windows (forward slashes; compose does
-      # not want the backslashes Explorer shows you).
-      #
-      # The default is NOT ${HOME}/.cloudflared: $HOME does not exist on
-      # Windows, so that path resolves to /.cloudflared and the mount fails on
-      # a machine that was never going to use it.
-      - ${CF_CREDS_DIR:-./cloudflared}:/etc/cloudflared:ro
+      # CF_CREDS_DIR exists for Windows, where ${HOME} is not set at all and
+      # the path looks like C:/Users/<name>/.cloudflared (forward slashes;
+      # compose does not want the backslashes Explorer shows you).
+      - ${CF_CREDS_DIR:-${HOME}/.cloudflared}:/etc/cloudflared:ro
 
 networks:
   # Carries gate <-> jellyfin traffic.
@@ -261,3 +539,5 @@ volumes:
   jellyfin-config:
   jellyfin-cache:
   gate-data:
+  dupefinder-data:
+  clamav-db:
